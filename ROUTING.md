@@ -31,8 +31,10 @@ Prefer these tools over ad hoc equivalents whenever they apply; the `ship` skill
 - `archify` skill: validated, browser-checked interactive HTML diagrams (architecture, workflow, sequence, data flow, state, ERD, class, tree, timeline, waterfall) from a description, Mermaid, or a traced repository; use it when the answer is a diagram, and `lavish-axi` when the user must review or annotate the result.
   `[archify explainer: on-demand]` Build an archify explainer page only when the user asks for one, and never append an explainer-mode line to a generated manual; to change the mode, edit this line in `~/github/agents/ROUTING.md` and rebuild.
   It updates only through the fleet fork sync, never `npx skills add` or `update`.
-- `diagram-design` skill: editorial, brand-styled static diagrams and the types archify lacks (Gantt, Sankey, Wardley, quadrant, swimlane, org chart); archify stays the choice for interactive or repo-traced diagrams. Brand profiles live in `~/.diagram-design/profiles/`, never in its clone.
-- `diskguard`, `ismet`, `or-tools` skills: disk space, market data and calendars, constraint optimization. Never sweep, archive, place orders, or touch a kill switch or live venue unasked.
+- `diagram-design` skill: editorial, brand-styled static diagrams and the types archify lacks (Gantt, Sankey, Wardley, quadrant, swimlane, org chart); archify stays the choice for interactive or repo-traced diagrams.
+  Brand profiles live in `~/.diagram-design/profiles/`, never in its clone.
+- `diskguard`, `ismet`, `or-tools` skills: disk space, market data and calendars, constraint optimization.
+  Never sweep, archive, place orders, or touch a kill switch or live venue unasked.
 - MCP servers (`ic-mcp` registers them): `colibri` (local models; ask before any download or start), `gods-eye-view` (live world data while its app runs), `diagram-design` (check and export a diagram).
 - `no-mistakes`: the ship gate and the only way to ship; every change reaches the remote through it (review, tests, lint, docs, push, PR, CI), never via bare `git push`.
 - `stow` skill: sweep durable knowledge to disk before ending a long session.
