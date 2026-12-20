@@ -14,10 +14,12 @@ It must never be a symlink into `~/github/agents`, or Gemini writes into a versi
 This manual is therefore linked at `~/.gemini/AGENTS.md`, and `~/.gemini/settings.json` lists both filenames in `context.fileName` so rules and memories load together without either overwriting the other.
 
 ### Models
-- `gemini-3.1-pro-high` is the reasoning model; use it for Tier 1 fallback, Tier 2 work, and every task where Gemini is the first choice.
-- `gemini-3.1-pro-low` trades depth for speed on well-specified work.
-- `gemini-3.8-flash-medium` and the other Flash tiers are for mechanical Tier 3 work only.
-Run `agy models` for the live catalog; `fm-spawn` validates the model against that listing before launch and refuses an unlisted id.
+The plan is Google AI Ultra; `agy models` lists the live catalog, and `fm-spawn` refuses an id that listing does not contain.
+- `gemini-4-carbon-high` is the reasoning model: Tier 1 fallback, multimodal and large-corpus work, Google-platform investigations, and the live-information fallback after Grok.
+  Google's own `agy` Orchestrator plans with Carbon, which is the evidence for that rank.
+- `gemini-4-hydrogen-high` is the Tier 2 coding model, the tier the Orchestrator executes with; `gemini-4-hydrogen-medium` is for mechanical Tier 3 work.
+- `claude-opus-5-5-high` through `agy` is the same Opus 5.5 that Claude Code runs, served on Ultra's separate Claude lane: a Tier 2 peer and a Tier 1 fallback that costs no quality and spends no Claude Max quota.
+- Gemini 4 Neon and Helium are in the catalog but unranked here; route them only once their rank is verified.
 
 ### What Gemini is genuinely best at
 - Multimodal evidence the worker must actually look at or listen to: images, screenshots, video, audio, scanned PDFs.
@@ -25,8 +27,8 @@ Run `agy models` for the live catalog; `fm-spawn` validates the model against th
 - Investigations centered on Google's own platforms: Gemini API, Vertex AI, Google Cloud, Firebase, Workspace, Android.
 
 ### Quota shape
-`quota-axi` reports Gemini under the `agy` provider with a five-hour and a weekly window.
-Both currently report `spendPriority: unknown`.
+`quota-axi` reports `agy` as two scopes, each bounded by its own five-hour and weekly window: `gemini` for the Gemini models and `claude_gpt` for the Claude and GPT models.
+Neither is `all_models`, so firstmate's `quota-array-dispatch` counts an `agy` profile only when it declares its lane as `quota_scope`; without it the candidate reads as unmeasured and never outranks a measured peer.
 
 ### Wiring
 Gemini has no part in the `no-mistakes` pipeline by default.
