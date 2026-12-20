@@ -16,7 +16,8 @@ This manual is therefore linked at `~/.gemini/AGENTS.md`, and `~/.gemini/setting
 ### Models
 The plan is Google AI Ultra; `agy models` lists the live catalog, and `fm-spawn` refuses an id that listing does not contain.
 Google's own ranking (antigravity.google/docs/models and the Gemini 4 guides): Carbon "tackles your hardest, long-horizon projects", Hydrogen "handles fast, everyday execution", Neon "balances depth and efficiency" between them, and Helium is the "fast, high-efficiency model" for focused execution and parallel subagents.
-- `gemini-4-carbon-high` is the reasoning model: Tier 1 fallback, multimodal and large-corpus work, Google-platform investigations, and the live-information fallback after Grok. Carbon tops out at High.
+- `gemini-4-carbon-high` is the reasoning model: Tier 1 fallback, multimodal and large-corpus work, Google-platform investigations, and the live-information fallback after Grok.
+  Carbon tops out at High.
 - `gemini-4-neon-high` is the Tier 2 coding model; Neon is also Ultra's default model and default Orchestrator planner.
 - `gemini-helium-high` is for mechanical Tier 3 work and parallel subagents; `gemini-4-hydrogen-*` is the fast everyday executor, the Orchestrator's default executor.
 - `claude-opus-5-5-high` through `agy` is the same Opus 5.5 that Claude Code runs, served on Ultra's separate Claude lane: a Tier 2 peer and a Tier 1 fallback that costs no quality and spends no Claude Max quota.
