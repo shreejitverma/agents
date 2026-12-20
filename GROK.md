@@ -263,5 +263,6 @@ The same model and effort are pinned for the gate in `~/.no-mistakes/config.yaml
 
 Measured on 1.0.34: the 10,000-character per-file cap in Grok's own README is not enforced.
 A 16,693-character manual loaded whole, which `grok inspect` confirmed by reporting it at 4.00 characters per token.
-That figure records one measurement, not the current size of this file, which moves with every edit; the build's 20,000-character ceiling is what watches for growth.
+Re-measured on 1.0.60 on 2026-12-20: a 21,212-character manual loaded whole as about 5,303 tokens.
+These figures record measurements, not the current size of this file, which moves with every edit; the build's 24,000-character ceiling is what watches for growth.
 Re-measure with `grok inspect` after a Grok upgrade before assuming a long manual still loads.

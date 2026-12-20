@@ -82,8 +82,9 @@ Never save the TypeSafe API key through the `/compact-adviser` menu, because it 
 
 Grok's README documents a 10,000-character cap per rules file.
 Measured on Grok 1.0.34 it is not enforced: a 16,693-character manual loaded whole, which `grok inspect` confirmed at 4.00 characters per token.
-That is a record of one measurement, not a running total of the generated file, which changes with every edit.
-`build-manuals` therefore warns past a 20,000-character ceiling set above the current manual rather than at the documented cap, so steady state is silent and only unbounded growth is flagged.
+Re-measured on Grok 1.0.60 on 2026-12-20: the 21,212-character manual loaded whole as about 5,303 tokens.
+Those are records of measurements, not a running total of the generated file, which changes with every edit.
+`build-manuals` therefore warns past a 24,000-character ceiling set above the current manual rather than at the documented cap, so steady state is silent and only unbounded growth is flagged.
 Re-measure with `grok inspect` after a Grok upgrade before assuming a long manual still loads.
 
 `ic-link` from dotfiles-nix creates every link in the tables above: the `~/AGENTS.md` and `~/.codex/AGENTS.md` chain, the Claude manual, settings, subagents, and rules, `~/OPINIONS.md`, `~/VOICE.md`, the skill mirrors, and, when their installers have created `~/.grok`, `~/.gemini`, and `~/.config/muse`, Grok's manual and agent definitions, Gemini's manual, and Muse's manual.
