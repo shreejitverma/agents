@@ -176,18 +176,18 @@ The integrated IC toolchain below is what firstmate and its crew use, and it rem
 Prefer these tools over ad hoc equivalents whenever they apply; the `ship` skill encodes the full loop for any direct request to build, fix, or ship.
 - `firstmate`: the agent-of-agents workspace at `~/github/firstmate`; the default supervisor for all AI work, entered with `fm`.
 - AI tool choice: route every task in two steps, by fit first and by quota second, across Claude Code Max, Grok Build, and Google AI Ultra (run through `agy`, the only surface `quota-axi` can measure it on).
-  `agy` meters two separate Ultra lanes, `gemini` for the Gemini models and `claude_gpt` for the Claude models it also serves, so every `agy` profile names its lane as `quota_scope`.
+  `agy` meters two separate Ultra lanes, `gemini` for the Gemini models and `claude_gpt` for the Claude and GPT models it also serves, so every `agy` profile names its lane as `quota_scope`.
   Step 1, classify the task and take the best model for that class.
   Tier 1, frontier reasoning (architecture, risky or wide refactors, concurrency and lifetime work, root-cause debugging, security-sensitive or measured performance work, ambiguous multi-file tasks): Claude Fable at high effort, and nothing else while Claude has runway; Fable's separate weekly window is spent only here.
-  Tier 2, standard well-specified coding (scoped features, known-cause fixes, tests, contained refactors, normal reviews): Claude Opus 5.5 at 1M context (`claude-opus-5-5[1m]`) and Grok 4.7 (`grok-4.7`), both at high effort, plus two Ultra candidates: the same Claude Opus 5.5 at high effort through `agy` (`claude-opus-5-5-high`, lane `claude_gpt`) and Gemini 4 Hydrogen at high effort (`gemini-4-hydrogen-high`, lane `gemini`).
+  Tier 2, standard well-specified coding (scoped features, known-cause fixes, tests, contained refactors, normal reviews): Claude Opus 5.5 at 1M context (`claude-opus-5-5[1m]`) and Grok 4.7 (`grok-4.7`), both at high effort, plus Ultra's `claude-opus-5-5-high` (the same Opus, lane `claude_gpt`) and `gemini-4-neon-high` (lane `gemini`).
   Opus is the strongest model here rather than a true peer, so a quota win for Opus on the Ultra lane costs nothing, while a win for Grok or Gemini trades some quality for subscription utilization, which is sound only because the spec is already clear and `no-mistakes` gates the result.
-  Tier 3, mechanical work (renames, lint and format sweeps, typo fixes, bumps, boilerplate): Claude Haiku, Grok 4.7 at high effort, and Gemini 4 Hydrogen at medium effort (`gemini-4-hydrogen-medium`) are peers.
-  Live or post-cutoff information and X research go to Grok first, then Gemini 4 Carbon (`gemini-4-carbon-high`).
-  Multimodal evidence, one-pass ingestion of a very large corpus, and investigations of Google's own platforms go to Gemini 4 Carbon at high effort first, then Claude Opus 5.5 at 1M context.
+  Tier 3, mechanical work (renames, lint and format sweeps, typo fixes, bumps, boilerplate): Claude Haiku, Grok 4.7 at high effort, and Gemini Helium (`gemini-helium-high`) are peers.
+  Live or post-cutoff information and X research go to Grok first, then Gemini 4 Carbon.
+  Multimodal evidence, one-pass ingestion of a very large corpus, and investigations of Google's own platforms go to Gemini 4 Carbon (`gemini-4-carbon-high`) first, then Claude Opus 5.5 at 1M context.
   Step 2, read `quota-axi` and pick within the class: drop any candidate whose runway is `exhausted_now` or projected to exhaust before the task would finish, then among the surviving peers take the highest `spendPriority`, so the subscription with the most use-it-or-lose-it headroom before its reset gets the work.
   Unknown runway or `spendPriority` keeps a candidate eligible but never ranks it above a peer with known viable evidence.
   Tier 1 never balances by `spendPriority`: when Claude cannot carry it, fall back in order to Claude Opus 5.5 at 1M context (it draws on the shared window, so it survives a spent Fable week), the same Opus 5.5 on the Ultra `claude_gpt` lane (it survives a spent Claude week), Grok 4.7, then Gemini 4 Carbon, and if none has runway stop and report rather than downgrade.
-  Before any long run, size it against the limiting window, not the headline percentage: Claude Max has a five-hour session window inside the weekly one, a 1M-context session drains it far faster than a small one, and a single long gate run can drain a whole week of Grok credits.
+  Before any long run, size it against the limiting window, not the headline percentage: Claude Max has a five-hour session window inside the weekly one, a 1M-context session drains it far faster than a small one, a single long gate run can drain a whole week of Grok credits, and every Gemini model draws on one Ultra five-hour pool, which parallel Gemini sessions, Carbon above all, drain together.
   Re-read `quota-axi` when a task is handed over mid-flight, and restore any tool setting changed for a fallback once the preferred tool has runway again.
   Pick by these rules, never by habit; inside firstmate `config/crew-dispatch.json` encodes the same rules and `quota-array-dispatch` resolves each peer array.
 - `quota-axi`: check subscription headroom before starting long or expensive agent runs.
@@ -229,11 +229,13 @@ This manual is therefore linked at `~/.gemini/AGENTS.md`, and `~/.gemini/setting
 
 ### Models
 The plan is Google AI Ultra; `agy models` lists the live catalog, and `fm-spawn` refuses an id that listing does not contain.
+Google's own ranking (antigravity.google/docs/models and the Gemini 4 guides): Carbon "tackles your hardest, long-horizon projects", Hydrogen "handles fast, everyday execution", Neon "balances depth and efficiency" between them, and Helium is the "fast, high-efficiency model" for focused execution and parallel subagents.
 - `gemini-4-carbon-high` is the reasoning model: Tier 1 fallback, multimodal and large-corpus work, Google-platform investigations, and the live-information fallback after Grok.
-  Google's own `agy` Orchestrator plans with Carbon, which is the evidence for that rank.
-- `gemini-4-hydrogen-high` is the Tier 2 coding model, the tier the Orchestrator executes with; `gemini-4-hydrogen-medium` is for mechanical Tier 3 work.
+  Carbon tops out at High.
+- `gemini-4-neon-high` is the Tier 2 coding model; Neon is also Ultra's default model and default Orchestrator planner.
+- `gemini-helium-high` is for mechanical Tier 3 work and parallel subagents; `gemini-4-hydrogen-*` is the fast everyday executor, the Orchestrator's default executor.
 - `claude-opus-5-5-high` through `agy` is the same Opus 5.5 that Claude Code runs, served on Ultra's separate Claude lane: a Tier 2 peer and a Tier 1 fallback that costs no quality and spends no Claude Max quota.
-- Gemini 4 Neon and Helium are in the catalog but unranked here; route them only once their rank is verified.
+- Gemini 4 Argon is Enterprise-only and absent from this plan; never route to it.
 
 ### What Gemini is genuinely best at
 - Multimodal evidence the worker must actually look at or listen to: images, screenshots, video, audio, scanned PDFs.
@@ -242,6 +244,7 @@ The plan is Google AI Ultra; `agy models` lists the live catalog, and `fm-spawn`
 
 ### Quota shape
 `quota-axi` reports `agy` as two scopes, each bounded by its own five-hour and weekly window: `gemini` for the Gemini models and `claude_gpt` for the Claude and GPT models.
+Every Gemini model draws on the one `gemini` pool, so parallel Gemini crews share a single five-hour window.
 Neither is `all_models`, so firstmate's `quota-array-dispatch` counts an `agy` profile only when it declares its lane as `quota_scope`; without it the candidate reads as unmeasured and never outranks a measured peer.
 
 ### Wiring

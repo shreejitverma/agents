@@ -15,11 +15,13 @@ This manual is therefore linked at `~/.gemini/AGENTS.md`, and `~/.gemini/setting
 
 ### Models
 The plan is Google AI Ultra; `agy models` lists the live catalog, and `fm-spawn` refuses an id that listing does not contain.
+Google's own ranking (antigravity.google/docs/models and the Gemini 4 guides): Carbon "tackles your hardest, long-horizon projects", Hydrogen "handles fast, everyday execution", Neon "balances depth and efficiency" between them, and Helium is the "fast, high-efficiency model" for focused execution and parallel subagents.
 - `gemini-4-carbon-high` is the reasoning model: Tier 1 fallback, multimodal and large-corpus work, Google-platform investigations, and the live-information fallback after Grok.
-  Google's own `agy` Orchestrator plans with Carbon, which is the evidence for that rank.
-- `gemini-4-hydrogen-high` is the Tier 2 coding model, the tier the Orchestrator executes with; `gemini-4-hydrogen-medium` is for mechanical Tier 3 work.
+  Carbon tops out at High.
+- `gemini-4-neon-high` is the Tier 2 coding model; Neon is also Ultra's default model and default Orchestrator planner.
+- `gemini-helium-high` is for mechanical Tier 3 work and parallel subagents; `gemini-4-hydrogen-*` is the fast everyday executor, the Orchestrator's default executor.
 - `claude-opus-5-5-high` through `agy` is the same Opus 5.5 that Claude Code runs, served on Ultra's separate Claude lane: a Tier 2 peer and a Tier 1 fallback that costs no quality and spends no Claude Max quota.
-- Gemini 4 Neon and Helium are in the catalog but unranked here; route them only once their rank is verified.
+- Gemini 4 Argon is Enterprise-only and absent from this plan; never route to it.
 
 ### What Gemini is genuinely best at
 - Multimodal evidence the worker must actually look at or listen to: images, screenshots, video, audio, scanned PDFs.
@@ -28,6 +30,7 @@ The plan is Google AI Ultra; `agy models` lists the live catalog, and `fm-spawn`
 
 ### Quota shape
 `quota-axi` reports `agy` as two scopes, each bounded by its own five-hour and weekly window: `gemini` for the Gemini models and `claude_gpt` for the Claude and GPT models.
+Every Gemini model draws on the one `gemini` pool, so parallel Gemini crews share a single five-hour window.
 Neither is `all_models`, so firstmate's `quota-array-dispatch` counts an `agy` profile only when it declares its lane as `quota_scope`; without it the candidate reads as unmeasured and never outranks a measured peer.
 
 ### Wiring
