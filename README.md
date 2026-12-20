@@ -83,7 +83,7 @@ Never save the TypeSafe API key through the `/compact-adviser` menu, because it 
 Grok's README documents a 10,000-character cap per rules file.
 Measured on Grok 1.0.34 it is not enforced: a 16,693-character manual loaded whole, which `grok inspect` confirmed at 4.00 characters per token.
 Re-measured on Grok 1.0.60 on 2026-12-20: the 21,212-character manual loaded whole as about 5,303 tokens.
-That is a record of one measurement, not a running total of the generated file, which changes with every edit.
+Those are records of measurements, not a running total of the generated file, which changes with every edit.
 `build-manuals` therefore warns past a 24,000-character ceiling set above the current manual rather than at the documented cap, so steady state is silent and only unbounded growth is flagged.
 Re-measure with `grok inspect` after a Grok upgrade before assuming a long manual still loads.
 
