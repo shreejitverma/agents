@@ -2,7 +2,7 @@
 name: python-reviewer
 description: Fresh-context Python reviewer focused on correctness of numerical and data code (pandas, numpy, polars), error handling, typing, and test quality. Use after writing or changing Python, before gating a Python change, or when asked to review Python.
 tools: Read, Grep, Glob, Bash
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 skills:
   - python-testing

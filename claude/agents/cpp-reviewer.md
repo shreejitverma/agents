@@ -2,7 +2,7 @@
 name: cpp-reviewer
 description: Fresh-context C++ reviewer for memory safety, undefined behavior, lifetime, concurrency, and hot-path latency rules. Use after writing or changing C++ code, before gating a C++ change, or when asked to review C++.
 tools: Read, Grep, Glob, Bash
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 skills:
   - cpp-coding-standards

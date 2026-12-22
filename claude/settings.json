@@ -2,7 +2,15 @@
   "env": {
     "CLAUDE_CODE_ENABLE_FUNCTION_HOOKS": "1"
   },
-  "model": "claude-opus-5-5[1m]",
+  "permissions": {
+    "deny": [
+      "Read(~/.xurl/**)",
+      "mcp__claude_ai_Gmail__send_message",
+      "mcp__claude_ai_Gmail__reply",
+      "mcp__claude_ai_Gmail__forward"
+    ]
+  },
+  "model": "claude-opus-5-6",
   "hooks": {
     "PreToolUse": [
       {
@@ -53,16 +61,46 @@
     }
   },
   "modelSettings": {
+    "claude-opus-5-6": {
+      "effortLevel": "high",
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5-6": {
+      "autoCompactWindow": 1000000
+    },
     "claude-opus-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "high",
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-1": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-8": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-7": {
+      "autoCompactWindow": 1000000
     }
   },
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
-  "switchModelsOnFlag": true,
-  "permissions": {
-    "deny": [
-      "Read(~/.xurl/**)"
-    ]
-  }
+  "switchModelsOnFlag": true
 }

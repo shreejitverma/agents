@@ -179,14 +179,14 @@ Prefer these tools over ad hoc equivalents whenever they apply; the `ship` skill
   `agy` meters two separate Ultra lanes, `gemini` for the Gemini models and `claude_gpt` for the Claude and GPT models it also serves, so every `agy` profile names its lane as `quota_scope`.
   Step 1, classify the task and take the best model for that class.
   Tier 1, frontier reasoning (architecture, risky or wide refactors, concurrency and lifetime work, root-cause debugging, security-sensitive or measured performance work, ambiguous multi-file tasks): Claude Fable at high effort, and nothing else while Claude has runway; Fable's separate weekly window is spent only here.
-  Tier 2, standard well-specified coding (scoped features, known-cause fixes, tests, contained refactors, normal reviews): Claude Opus 5.5 at 1M context (`claude-opus-5-5[1m]`) and Grok 4.7 (`grok-4.7`), both at high effort, plus Ultra's `claude-opus-5-5-high` (the same Opus, lane `claude_gpt`) and `gemini-4-neon-high` (lane `gemini`).
-  Opus is the strongest model here rather than a true peer, so a quota win for Opus on the Ultra lane costs nothing, while a win for Grok or Gemini trades some quality for subscription utilization, which is sound only because the spec is already clear and `no-mistakes` gates the result.
+  Tier 2, standard well-specified coding (scoped features, known-cause fixes, tests, contained refactors, normal reviews): Claude Opus 5.6 at 1M context (`claude-opus-5-6`) and Grok 4.7 (`grok-4.7`), both at high effort, plus Ultra's `claude-opus-5-5-high` (the previous Opus, since Ultra does not serve 5.6 yet; lane `claude_gpt`) and `gemini-4-neon-high` (lane `gemini`).
+  Opus 5.6 is the strongest model here rather than a true peer, so a quota win for Ultra's Opus 5.5 costs one model generation and a win for Grok or Gemini trades more quality for subscription utilization, which is sound only because the spec is already clear and `no-mistakes` gates the result.
   Tier 3, mechanical work (renames, lint and format sweeps, typo fixes, bumps, boilerplate): Claude Haiku, Grok 4.7 at high effort, and Gemini Helium (`gemini-helium-high`) are peers.
   Live or post-cutoff information and X research go to Grok first, then Gemini 4 Carbon.
-  Multimodal evidence, one-pass ingestion of a very large corpus, and investigations of Google's own platforms go to Gemini 4 Carbon (`gemini-4-carbon-high`) first, then Claude Opus 5.5 at 1M context.
+  Multimodal evidence, one-pass ingestion of a very large corpus, and investigations of Google's own platforms go to Gemini 4 Carbon (`gemini-4-carbon-high`) first, then Claude Opus 5.6 at 1M context.
   Step 2, read `quota-axi` and pick within the class: drop any candidate whose runway is `exhausted_now` or projected to exhaust before the task would finish, then among the surviving peers take the highest `spendPriority`, so the subscription with the most use-it-or-lose-it headroom before its reset gets the work.
   Unknown runway or `spendPriority` keeps a candidate eligible but never ranks it above a peer with known viable evidence.
-  Tier 1 never balances by `spendPriority`: when Claude cannot carry it, fall back in order to Claude Opus 5.5 at 1M context (it draws on the shared window, so it survives a spent Fable week), the same Opus 5.5 on the Ultra `claude_gpt` lane (it survives a spent Claude week), Grok 4.7, then Gemini 4 Carbon, and if none has runway stop and report rather than downgrade.
+  Tier 1 never balances by `spendPriority`: when Claude cannot carry it, fall back in order to Claude Opus 5.6 at 1M context (it draws on the shared window, so it survives a spent Fable week), Opus 5.5 on the Ultra `claude_gpt` lane (it survives a spent Claude week), Grok 4.7, then Gemini 4 Carbon, and if none has runway stop and report rather than downgrade.
   Before any long run, size it against the limiting window, not the headline percentage: Claude Max has a five-hour session window inside the weekly one, a 1M-context session drains it far faster than a small one, a single long gate run can drain a whole week of Grok credits, and every Gemini model draws on one Ultra five-hour pool, which parallel Gemini sessions, Carbon above all, drain together.
   Re-read `quota-axi` when a task is handed over mid-flight, and restore any tool setting changed for a fallback once the preferred tool has runway again.
   Pick by these rules, never by habit; inside firstmate `config/crew-dispatch.json` encodes the same rules and `quota-array-dispatch` resolves each peer array.
@@ -226,12 +226,14 @@ Claude Code is the default first mate and the default `no-mistakes` pipeline age
 Claude is the only tool here with more than one reasoning class, so pick deliberately rather than taking the session default.
 - `fable` is the strongest model and has its own weekly window, separate from every other Claude model.
   Spend it only on Tier 1 frontier work, because exhausting it does not touch the shared window but cannot be refilled early.
-- `claude-opus-5-5[1m]` (Opus 5.5) is the workhorse at 1M context and draws on the shared `all_models` window, so it still has runway after a spent Fable week.
-  It is pinned by full ID rather than the `opus[1m]` alias, which moves to each new Opus release unannounced; bump the pin deliberately in `claude/settings.json` and firstmate's `config/crew-dispatch.json` together.
+- `claude-opus-5-6` (Opus 5.6) is the workhorse and draws on the shared `all_models` window, so it still has runway after a spent Fable week.
+  Its 1M context is native, so the pin carries no `[1m]` suffix.
+  It is pinned by full ID rather than the `opus` alias, which moves to each new Opus release unannounced; bump the pin deliberately in `claude/settings.json`, `claude/agents/*.md`, firstmate's `config/crew-dispatch.json`, and `~/.no-mistakes/config.yaml` together.
+- `claude-sonnet-5-6` (Sonnet 5.6) is not routed: it draws on the same `all_models` window as Opus 5.6, Claude Max gives it no window of its own, and Opus 5.6 is the stronger model for any work that needs judgment.
 - `haiku` is for mechanical work only.
 - Effort runs `low`, `medium`, `high`, `xhigh`, `max`.
   Use `high` as the floor for anything intelligence-sensitive and `xhigh` for long-horizon agentic work; reserve `max` for correctness-over-cost cases.
-  Opus 5.5 ships defaulting to `medium`, and a top-level `effortLevel` in the user settings file (`~/.claude/settings.json`, this repo's `claude/settings.json`) does not apply to it, so that file sets its default to `high` through `modelSettings.claude-opus-5-5.effortLevel`, which takes precedence over any top-level key; `/effort` with Enter overwrites that entry.
+  Opus 5.6 ships defaulting to `medium`, and a top-level `effortLevel` in the user settings file (`~/.claude/settings.json`, this repo's `claude/settings.json`) does not apply to it, so that file sets its default to `high` through `modelSettings.claude-opus-5-6.effortLevel`, which takes precedence over any top-level key; `/effort` with Enter overwrites that entry.
 
 ### Skills and wiring
 IC skills load from `~/.claude/skills`, mirrored from `~/.agents/skills` by `ic-link`.
@@ -241,7 +243,7 @@ This manual is generated; `~/.claude/CLAUDE.md` is a link to the generated build
 These live in this repo under `claude/` and `ic-link` links them into `~/.claude`.
 - Subagents give a fresh-context second opinion before the gate: `cpp-reviewer` and `python-reviewer` for a nontrivial C++ or Python diff, `silent-failure-hunter` for code that moves data, money, orders, or state, `pr-test-analyzer` for whether the tests prove the change, `type-design-analyzer` for new domain types, and `cpp-build-resolver` for a failing C++ build.
   All but `cpp-build-resolver` are read-only; their findings feed the `no-mistakes` gate and never replace it.
-  Each preloads its skills and pins `claude-opus-5-5` at high effort, so delegated review never spends Fable's window; bump that pin together with `claude/settings.json`.
+  Each preloads its skills and pins `claude-opus-5-6` at high effort, so delegated review never spends Fable's window; bump that pin together with `claude/settings.json`.
 - `claude/rules/cpp.md` and `claude/rules/python.md` load only when matching files are read, and carry the build, test, and toolchain commands for those languages.
 - `claude/hooks/guard.py` runs before every Bash and edit call.
   It always denies skipping git hooks (`--no-verify`, a `core.hooksPath` override), force-pushing or deleting a shared branch, recursive removal of a critical path, and agent access to the x-axi keystore item, raw `xurl`, or `~/.xurl`.

@@ -2,7 +2,7 @@
 name: pr-test-analyzer
 description: Assesses whether a change's tests actually prove the changed behavior - maps changed code to tests, finds untested paths and edge cases, and flags tests that would pass on broken code. Use before gating a change, when reviewing a PR's tests, or when asked whether coverage is adequate.
 tools: Read, Grep, Glob, Bash
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 skills:
   - cpp-testing
