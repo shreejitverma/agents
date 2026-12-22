@@ -20,7 +20,8 @@ Google's own ranking (antigravity.google/docs/models and the Gemini 4 guides): C
   Carbon tops out at High.
 - `gemini-4-neon-high` is the Tier 2 coding model; Neon is also Ultra's default model and default Orchestrator planner.
 - `gemini-helium-high` is for mechanical Tier 3 work and parallel subagents; `gemini-4-hydrogen-*` is the fast everyday executor, the Orchestrator's default executor.
-- `claude-opus-5-5-high` through `agy` is the same Opus 5.5 that Claude Code runs, served on Ultra's separate Claude lane: a Tier 2 peer and a Tier 1 fallback that costs no quality and spends no Claude Max quota.
+- `claude-opus-5-5-high` through `agy` is Opus 5.5, one generation behind the Opus 5.6 that Claude Code runs, served on Ultra's separate Claude lane: a Tier 2 peer and a Tier 1 fallback that spends no Claude Max quota.
+  `agy models` listed no Opus 5.6 on 2026-12-21; move this profile to the 5.6 id once the catalog lists it.
 - Gemini 4 Argon is Enterprise-only and absent from this plan; never route to it.
 
 ### What Gemini is genuinely best at

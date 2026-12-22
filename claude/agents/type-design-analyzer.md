@@ -2,7 +2,7 @@
 name: type-design-analyzer
 description: Reviews type and data-model design - whether types make illegal states unrepresentable, encapsulate their invariants, and enforce them without easy escape hatches - in C++, Python, or TypeScript. Use when adding or changing domain types, APIs, message schemas, or configuration models.
 tools: Read, Grep, Glob
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 ---
 

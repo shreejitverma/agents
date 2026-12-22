@@ -2,7 +2,7 @@
 name: silent-failure-hunter
 description: Hunts silent failures in a diff or pipeline - swallowed errors, ignored return codes, fallbacks that hide failure, and numerical failures that propagate without raising. Use before shipping code that moves data, money, orders, or state, or when a job succeeded but its output is wrong or empty.
 tools: Read, Grep, Glob, Bash
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 skills:
   - silent-failure-hunt

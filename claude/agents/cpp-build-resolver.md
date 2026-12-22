@@ -2,7 +2,7 @@
 name: cpp-build-resolver
 description: Fixes C++ build failures - compiler errors, template errors, linker errors, and CMake configuration problems - with minimal, surgical changes and a rebuild after each fix. Use when a C++ build or link fails.
 tools: Read, Edit, Write, Bash, Grep, Glob
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 skills:
   - cpp-coding-standards
