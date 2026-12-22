@@ -1,7 +1,8 @@
 # agents
 
-Private personal layer for AI agents.
-This repo version-controls the files that define how agents work for me but are too personal for the public [dotfiles-nix](https://github.com/shreejitverma/dotfiles-nix) repo.
+Personal layer for AI agents: global instructions, opinions, voice, and settings.
+This repo version-controls the files that define how agents work for me, kept apart from the machine setup in [dotfiles-nix](https://github.com/shreejitverma/dotfiles-nix).
+It is public, so it never holds secrets, credentials, or private notes.
 
 ## One source, one manual per tool
 
