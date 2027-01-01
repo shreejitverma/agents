@@ -252,4 +252,5 @@ Neither is `all_models`, so firstmate's `quota-array-dispatch` counts an `agy` p
 ### Wiring
 Gemini has no part in the `no-mistakes` pipeline by default.
 When Claude and Grok are both exhausted, the gate can run on Ultra as `agent: antigravity`, which runs `agy` with every tool permission approved and takes its model from `agent_args_override.antigravity`; plain `agent: gemini` is not a supported value, and `acp:gemini` runs the Gemini CLI, which is off the plan.
+A repo that sets `disable_project_settings: true` in `.no-mistakes.yaml`, as firstmate does, refuses `antigravity`, so gate it with `codex` or wait for Claude.
 Restore `agent: auto` once Claude has runway again.
