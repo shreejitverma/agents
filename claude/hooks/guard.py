@@ -26,10 +26,11 @@ FM_TASK_ID is unset (firstmate exports it into every ship and scout pane).
 This is a backstop against accidents, not a sandbox: a determined caller can
 always reach the same effect some other way (a script file, python -c, ...).
 When the command cannot be parsed, a crude split on separators is run through
-the same classifiers and only an always-deny marker still blocks; anything else,
-and every internal error, fails open with a note on stderr, so a guard bug never
-blocks ordinary work. The user can always run a refused command with the `!`
-prefix, which bypasses tool hooks.
+the git and rm classifiers and only an always-deny marker still blocks; pkill is
+left out because splitting its quoted patterns on spaces would deny valid calls.
+Anything else, and every internal error, fails open with a note on stderr, so a
+guard bug never blocks ordinary work. The user can always run a refused command
+with the `!` prefix, which bypasses tool hooks.
 
 Adapted from ECC (https://github.com/affaan-m/ecc, MIT License, Copyright (c)
 2026 Affaan Mustafa): scripts/hooks/block-no-verify.js, the destructive-command
