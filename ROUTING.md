@@ -34,6 +34,7 @@ Prefer these tools over ad hoc equivalents whenever they apply; the `ship` skill
   It updates only through the fleet fork sync, never `npx skills add` or `update`.
 - `diagram-design` skill: editorial, brand-styled static diagrams and the types archify lacks (Gantt, Sankey, Wardley, quadrant, swimlane, org chart); archify stays the choice for interactive or repo-traced diagrams.
   Brand profiles live in `~/.diagram-design/profiles/`, never in its clone.
+- `google-ultra` skill: the rest of the Ultra plan for any agent - image generation and editing, video and audio understanding, grounded search, Colab GPUs, and Gemini Notebook; load it before wiring in any Google AI tool.
 - `diskguard`, `ismet`, `or-tools` skills: disk space, market data and calendars, constraint optimization.
   Never sweep, archive, place orders, or touch a kill switch or live venue unasked.
 - MCP servers (`ic-mcp` registers them): `colibri` (local models; ask before any download or start), `gods-eye-view` (live world data while its app runs), `diagram-design` (check and export a diagram).

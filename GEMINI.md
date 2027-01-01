@@ -203,6 +203,7 @@ Prefer these tools over ad hoc equivalents whenever they apply; the `ship` skill
   It updates only through the fleet fork sync, never `npx skills add` or `update`.
 - `diagram-design` skill: editorial, brand-styled static diagrams and the types archify lacks (Gantt, Sankey, Wardley, quadrant, swimlane, org chart); archify stays the choice for interactive or repo-traced diagrams.
   Brand profiles live in `~/.diagram-design/profiles/`, never in its clone.
+- `google-ultra` skill: the rest of the Ultra plan for any agent - image generation and editing, video and audio understanding, grounded search, Colab GPUs, and Gemini Notebook; load it before wiring in any Google AI tool.
 - `diskguard`, `ismet`, `or-tools` skills: disk space, market data and calendars, constraint optimization.
   Never sweep, archive, place orders, or touch a kill switch or live venue unasked.
 - MCP servers (`ic-mcp` registers them): `colibri` (local models; ask before any download or start), `gods-eye-view` (live world data while its app runs), `diagram-design` (check and export a diagram).
@@ -219,7 +220,7 @@ How these per-tool manuals are built, and which file to edit to change a rule, l
 - Put Gemini-only global additions that are not this operating manual in `~/.gemini/` alongside the linked manual, never inside it.
 
 Gemini reaches work through two different surfaces, and the difference matters.
-- `gemini` is the Gemini CLI, used directly for interactive and headless work.
+- `gemini` is the Gemini CLI. Since 2026-06-18 it no longer serves personal Ultra logins, so it runs on an API key and spends nothing from the plan; never pick it to use Ultra quota.
 - `agy` is the Antigravity CLI. Firstmate dispatches Gemini through `agy` because that is the only Gemini surface `quota-axi` can measure, and because the bare `gemini` harness is rejected by dispatch validation unless typed resolution is enabled.
 
 ### Rules and memory are separate files, deliberately
@@ -250,5 +251,6 @@ Neither is `all_models`, so firstmate's `quota-array-dispatch` counts an `agy` p
 
 ### Wiring
 Gemini has no part in the `no-mistakes` pipeline by default.
-When Claude and Grok are both exhausted, the gate can run Gemini only as `agent: acp:gemini`, which requires `acpx` to be installed; plain `agent: gemini` is not a supported value.
+When Claude and Grok are both exhausted, the gate can run on Ultra as `agent: antigravity`, which runs `agy` with every tool permission approved and takes its model from `agent_args_override.antigravity`; plain `agent: gemini` is not a supported value, and `acp:gemini` runs the Gemini CLI, which is off the plan.
+A repo that sets `disable_project_settings: true` in `.no-mistakes.yaml`, as firstmate does, refuses `antigravity`, so gate it with `codex` or wait for Claude.
 Restore `agent: auto` once Claude has runway again.

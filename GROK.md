@@ -203,6 +203,7 @@ Prefer these tools over ad hoc equivalents whenever they apply; the `ship` skill
   It updates only through the fleet fork sync, never `npx skills add` or `update`.
 - `diagram-design` skill: editorial, brand-styled static diagrams and the types archify lacks (Gantt, Sankey, Wardley, quadrant, swimlane, org chart); archify stays the choice for interactive or repo-traced diagrams.
   Brand profiles live in `~/.diagram-design/profiles/`, never in its clone.
+- `google-ultra` skill: the rest of the Ultra plan for any agent - image generation and editing, video and audio understanding, grounded search, Colab GPUs, and Gemini Notebook; load it before wiring in any Google AI tool.
 - `diskguard`, `ismet`, `or-tools` skills: disk space, market data and calendars, constraint optimization.
   Never sweep, archive, place orders, or touch a kill switch or live venue unasked.
 - MCP servers (`ic-mcp` registers them): `colibri` (local models; ask before any download or start), `gods-eye-view` (live world data while its app runs), `diagram-design` (check and export a diagram).
@@ -251,6 +252,7 @@ Firstmate:
 
 no-mistakes:
 - The pipeline agent is Claude by default (`agent: auto`). Switch `~/.no-mistakes/config.yaml` to `agent: grok` only while Claude has no runway; `agent_path_override.grok` already pins `~/.local/bin/grok`.
+  Grok cannot gate a repo whose `.no-mistakes.yaml` has `disable_project_settings: true` (firstmate is one); use `codex` there, or hold the run until Claude is back.
 - no-mistakes already launches Grok with Claude and Cursor compatibility environment variables forced off, plus `GROK_MEMORY=0`.
 - The pipeline agent still loads this file.
 - Restore `agent: auto` as soon as Claude has runway again.
