@@ -168,12 +168,9 @@ class PostEditTest(unittest.TestCase):
 
     def test_rust_format_finding_reported_with_fix_command(self) -> None:
         path = self.repo / "src/lib.rs"
-        for header in (f"Diff in {path}:1:", f"Diff in {path} at line 1:"):
-            with self.subTest(header=header):
-                self.rust_crate(f"{header}\n-pub fn f(){{}}\n+pub fn f() {{}}\n")
-                out = self.fb(path)
-                fix = f"cargo fmt --manifest-path {self.repo / 'Cargo.toml'}"
-                self.assertIn(f"would reformat this file in 1 place; run: {fix}", out)
+        self.rust_crate(f"Diff in {path}:1:\n-pub fn f(){{}}\n+pub fn f() {{}}\n")
+        fix = f"cargo fmt --manifest-path {self.repo / 'Cargo.toml'}"
+        self.assertIn(f"would reformat this file in 1 place; run: {fix}", self.fb(path))
 
     def test_rust_diffs_in_other_files_are_not_reported(self) -> None:
         other = self.repo / "src/other.rs"

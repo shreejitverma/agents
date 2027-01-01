@@ -45,8 +45,7 @@ PYTHON_SUFFIXES = {".py", ".pyi"}
 CPP_SUFFIXES = {".c", ".h", ".cc", ".cpp", ".cxx", ".c++", ".hh", ".hpp", ".hxx", ".ipp", ".tpp", ".inl"}
 RUFF_CONFIGS = ("ruff.toml", ".ruff.toml")
 CLANG_FORMAT_CONFIGS = (".clang-format", "_clang-format")
-# "Diff in <path>:<line>:", or "Diff in <path> at line <line>:" from older rustfmt.
-RUSTFMT_DIFF = re.compile(r"Diff in (.+?)(?::| at line )\d+:")
+RUSTFMT_DIFF = re.compile(r"Diff in (.+):\d+:")
 
 
 def find_config(start: Path, names: tuple[str, ...], pyproject: bool = False) -> Path | None:
