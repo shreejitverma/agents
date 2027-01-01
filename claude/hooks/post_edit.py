@@ -11,6 +11,8 @@ configures, and only those, so a repo without a config gets no opinion:
                   between the file and its repository root
     C and C++     clang-format --dry-run, when a .clang-format or _clang-format
                   sits between the file and its repository root
+    Rust          cargo fmt -- --check, when a Cargo.toml sits between the file
+                  and its repository root; cargo fmt is every crate's own standard
 
 Findings go to stderr with exit code 2, which Claude Code shows to the model
 after the tool has already run, so it fixes them in the same turn instead of
@@ -22,13 +24,14 @@ gate stays no-mistakes and CI.
 
 The idea is adapted from ECC's post-edit quality hooks
 (https://github.com/affaan-m/ecc, MIT License, Copyright (c) 2026 Affaan
-Mustafa), rewritten for ruff and clang-format.
+Mustafa), rewritten for ruff, clang-format, and rustfmt.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +45,7 @@ PYTHON_SUFFIXES = {".py", ".pyi"}
 CPP_SUFFIXES = {".c", ".h", ".cc", ".cpp", ".cxx", ".c++", ".hh", ".hpp", ".hxx", ".ipp", ".tpp", ".inl"}
 RUFF_CONFIGS = ("ruff.toml", ".ruff.toml")
 CLANG_FORMAT_CONFIGS = (".clang-format", "_clang-format")
+RUSTFMT_DIFF = re.compile(r"Diff in (.+):\d+:")
 
 
 def find_config(start: Path, names: tuple[str, ...], pyproject: bool = False) -> Path | None:
@@ -118,6 +122,29 @@ def check_cpp(path: Path) -> list[str]:
     return [f"clang-format would reformat this file in {places} place{plural}; run: clang-format -i {path}"]
 
 
+def check_rust(path: Path) -> list[str]:
+    root = find_config(path.parent, ("Cargo.toml",))
+    if root is None:
+        return []
+    # cargo fmt, not rustfmt on the file: only it knows which modules the crate
+    # declares and which it marks #[rustfmt::skip]. It runs beside the manifest
+    # because in a workspace it finds no targets from a crate's subdirectory.
+    fmt = run(["cargo", "fmt", "--", "--check", "--color", "never"], root)
+    if fmt is None:
+        return []
+    # It covers the whole crate, so keep only this file's diffs. A module shared
+    # by two targets is printed twice, hence the dict. A syntax error or a broken
+    # manifest prints no diff, and the compiler reports it better.
+    target = path.resolve()
+    headers = {line: m[1] for line in fmt.stdout.split("\n") if (m := RUSTFMT_DIFF.fullmatch(line))}
+    places = sum((root / name).resolve() == target for name in headers.values())
+    if places == 0:
+        return []
+    plural = "s" if places != 1 else ""
+    fix = f"cargo fmt --manifest-path {root / 'Cargo.toml'}"
+    return [f"cargo fmt would reformat this file in {places} place{plural}; run: {fix}"]
+
+
 def feedback(payload: Mapping[str, object], env: Mapping[str, str]) -> str:
     """Return the findings text for Claude (empty when there is nothing to say)."""
     if env.get("CLAUDE_POST_EDIT_DISABLE") == "1":
@@ -139,6 +166,8 @@ def feedback(payload: Mapping[str, object], env: Mapping[str, str]) -> str:
         findings = check_python(path)
     elif suffix in CPP_SUFFIXES:
         findings = check_cpp(path)
+    elif suffix == ".rs":
+        findings = check_rust(path)
     else:
         return ""
     if not findings:

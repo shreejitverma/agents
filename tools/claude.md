@@ -27,13 +27,13 @@ This manual is generated; `~/.claude/CLAUDE.md` is a link to the generated build
 
 ### Subagents, rules, and hooks
 These live in this repo under `claude/` and `ic-link` links them into `~/.claude`.
-- Subagents give a fresh-context second opinion before the gate: `cpp-reviewer` and `python-reviewer` for a nontrivial C++ or Python diff, `silent-failure-hunter` for code that moves data, money, orders, or state, `pr-test-analyzer` for whether the tests prove the change, `type-design-analyzer` for new domain types, and `cpp-build-resolver` for a failing C++ build.
-  All but `cpp-build-resolver` are read-only; their findings feed the `no-mistakes` gate and never replace it.
+- Subagents give a fresh-context second opinion before the gate: `cpp-reviewer`, `python-reviewer`, and `rust-reviewer` for a nontrivial C++, Python, or Rust diff, `silent-failure-hunter` for code that moves data, money, orders, or state, `pr-test-analyzer` for whether the tests prove the change, `type-design-analyzer` for new domain types, and `cpp-build-resolver` or `rust-build-resolver` for a failing C++ or Rust build.
+  All but the two build resolvers are read-only; their findings feed the `no-mistakes` gate and never replace it.
   Each preloads its skills and pins `claude-opus-5-6` at high effort, so delegated review never spends Fable's window; bump that pin together with `claude/settings.json`.
-- `claude/rules/cpp.md` and `claude/rules/python.md` load only when matching files are read, and carry the build, test, and toolchain commands for those languages.
+- `claude/rules/cpp.md`, `claude/rules/python.md`, and `claude/rules/rust.md` load only when matching files are read, and carry the build, test, and toolchain commands for those languages.
 - `claude/hooks/guard.py` runs before every Bash and edit call.
   It always denies skipping git hooks (`--no-verify`, a `core.hooksPath` override), force-pushing or deleting a shared branch, recursive removal of a critical path, and agent access to the x-axi keystore item, raw `xurl`, or `~/.xurl`.
   It asks before other destructive commands (`reset --hard`, `clean -f`, `rm -rf` outside build artifacts and temp directories, `branch -D`, destructive SQL) and before editing an existing lint, format, or gate config, but only when a human is present; unattended runs (`claude -p`, firstmate crewmates) are allowed the destructive commands and denied the config edits.
   When the guard refuses something that is genuinely intended, ask the user to run it with the `!` prefix; never work around it with another command.
-- `claude/hooks/post_edit.py` runs after every edit and reports the file's problems back to you: `ruff check` and `ruff format --check` for Python when the project configures ruff, `clang-format --dry-run` for C and C++ when it has a `.clang-format`.
+- `claude/hooks/post_edit.py` runs after every edit and reports the file's problems back to you: `ruff check` and `ruff format --check` for Python when the project configures ruff, `clang-format --dry-run` for C and C++ when it has a `.clang-format`, `cargo fmt -- --check` for Rust inside a Cargo project.
   It runs only what the project itself configures, stays silent on a clean file, and never blocks; fix what it reports before moving on rather than leaving it for the `no-mistakes` gate.

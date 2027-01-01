@@ -41,6 +41,17 @@ echo "YAML:3:1: error: unknown key 'InsertNewlineAtEOF'" >&2
 echo "Error reading $PWD/.clang-format: Invalid argument" >&2
 exit 1
 """
+# Like cargo fmt in a workspace, finds no targets unless run beside a manifest.
+CARGO_STUB = """#!/bin/sh
+case "$*" in "fmt -- --check"*) ;; *) exit 2 ;; esac
+if [ ! -f Cargo.toml ]; then echo "Failed to find targets" >&2; exit 1; fi
+cat "$PWD/fmt.out"
+exit 1
+"""
+CARGO_ERROR_STUB = """#!/bin/sh
+echo "error: expected item, found FMT" >&2
+exit 1
+"""
 SLEEP_STUB = "#!/bin/sh\nsleep 30\n"
 LONG_RUFF_STUB = """#!/bin/sh
 [ "$1" = check ] || exit 0
@@ -146,6 +157,66 @@ class PostEditTest(unittest.TestCase):
         post_edit.TIMEOUT_SECONDS = 1
         self.addCleanup(setattr, post_edit, "TIMEOUT_SECONDS", old)
         self.assertEqual(self.fb(self.write("a.cc", "FMT\n")), "")
+
+    # -- Rust ------------------------------------------------------------
+
+    def rust_crate(self, fmt_out: str) -> Path:
+        self.stub("cargo", CARGO_STUB)
+        self.write("Cargo.toml", '[package]\nname = "x"\nedition = "2021"\n')
+        self.write("fmt.out", fmt_out)
+        return self.write("src/lib.rs", "pub fn f(){}\n")
+
+    def test_rust_format_finding_reported_with_fix_command(self) -> None:
+        path = self.repo / "src/lib.rs"
+        self.rust_crate(f"Diff in {path}:1:\n-pub fn f(){{}}\n+pub fn f() {{}}\n")
+        fix = f"cargo fmt --manifest-path {self.repo / 'Cargo.toml'}"
+        self.assertIn(f"would reformat this file in 1 place; run: {fix}", self.fb(path))
+
+    def test_rust_diffs_in_other_files_are_not_reported(self) -> None:
+        other = self.repo / "src/other.rs"
+        path = self.rust_crate(f"Diff in {other}:1:\n-fn g(){{}}\n+fn g() {{}}\n")
+        self.assertEqual(self.fb(path), "")
+
+    def test_rust_counts_each_place_once(self) -> None:
+        path = self.repo / "src/lib.rs"
+        first = f"Diff in {path}:1:\n Diff in {path}:7:\n-Diff in {path}:8:\n+Diff in {path}:9:\n"
+        second = f"Diff in {path}:20:\n-fn g(){{}}\n+fn g() {{}}\n"
+        self.rust_crate(first + second + first)
+        self.assertIn("in 2 places;", self.fb(path))
+
+    def test_rust_without_a_manifest_in_the_repository_is_silent(self) -> None:
+        path = self.repo / "src/lib.rs"
+        self.rust_crate(f"Diff in {path}:1:\n")
+        for name in ("Cargo.toml", "fmt.out"):
+            (self.repo / name).rename(self.tmp / name)
+        self.assertEqual(self.fb(path), "")
+
+    def test_rust_cargo_error_and_missing_cargo_are_silent(self) -> None:
+        path = self.rust_crate("")
+        self.stub("cargo", CARGO_ERROR_STUB)
+        self.assertEqual(self.fb(path), "")
+        (self.bin / "cargo").unlink()
+        self.assertEqual(self.fb(path), "")
+
+    def test_real_cargo_fmt_decides_what_is_reported(self) -> None:
+        real = shutil.which("cargo", path=self.old_path)
+        if real is None or subprocess.run([real, "fmt", "--version"], capture_output=True).returncode != 0:
+            self.skipTest("cargo fmt not installed")
+        os.environ["PATH"] = self.old_path
+        self.write("Cargo.toml", '[workspace]\nmembers = ["a", "b"]\nresolver = "2"\n')
+        for name in ("a", "b"):
+            self.write(f"{name}/Cargo.toml", f'[package]\nname = "{name}"\nversion = "0.1.0"\nedition = "2021"\n')
+        self.write("b/src/lib.rs", "")
+        lib = self.write("a/src/lib.rs", "mod messy;\n#[rustfmt::skip]\nmod skipped;\n")
+        messy = self.write("a/src/messy.rs", 'pub fn f(){println!("Diff in {}",1);}\n')
+        skipped = self.write("a/src/skipped.rs", "pub fn f(){}\n")
+        undeclared = self.write("a/tests/fixtures/loose.rs", "pub fn f(){}\n")
+        self.assertIn("would reformat this file in 1 place;", self.fb(messy))
+        for path in (lib, skipped, undeclared):
+            with self.subTest(path=path.name):
+                self.assertEqual(self.fb(path), "")
+        self.write("a/Cargo.toml", "[package\n")
+        self.assertEqual(self.fb(messy), "")
 
     # -- Payload handling --------------------------------------------------
 
