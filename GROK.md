@@ -252,6 +252,7 @@ Firstmate:
 
 no-mistakes:
 - The pipeline agent is Claude by default (`agent: auto`). Switch `~/.no-mistakes/config.yaml` to `agent: grok` only while Claude has no runway; `agent_path_override.grok` already pins `~/.local/bin/grok`.
+  Grok cannot gate a repo whose `.no-mistakes.yaml` has `disable_project_settings: true` (firstmate is one); use `codex` there, or hold the run until Claude is back.
 - no-mistakes already launches Grok with Claude and Cursor compatibility environment variables forced off, plus `GROK_MEMORY=0`.
 - The pipeline agent still loads this file.
 - Restore `agent: auto` as soon as Claude has runway again.
