@@ -9,8 +9,9 @@ Registered in claude/settings.json:
 Decisions, printed as PreToolUse JSON on stdout (exit 0 in every case):
 
     block  always deny: bypassing git hooks, force-pushing or deleting a shared
-           branch, recursive force-removal of a critical path, and agent access
-           to X credentials (the x-axi keystore item, raw xurl, ~/.xurl).
+           branch, recursive force-removal of a critical path, pkill with a flag
+           after its pattern, and agent access to X credentials (the x-axi
+           keystore item, raw xurl, ~/.xurl).
     ask    destructive but sometimes intended (reset --hard, clean -f, rm -rf of a
            non-artifact path, branch -D, DROP TABLE, ...). Asks when a human is at
            the keyboard; allowed silently in unattended runs so claude -p pipelines
@@ -25,10 +26,11 @@ FM_TASK_ID is unset (firstmate exports it into every ship and scout pane).
 This is a backstop against accidents, not a sandbox: a determined caller can
 always reach the same effect some other way (a script file, python -c, ...).
 When the command cannot be parsed, a crude split on separators is run through
-the same classifiers and only an always-deny marker still blocks; anything else,
-and every internal error, fails open with a note on stderr, so a guard bug never
-blocks ordinary work. The user can always run a refused command with the `!`
-prefix, which bypasses tool hooks.
+the git and rm classifiers and only an always-deny marker still blocks; pkill is
+left out because splitting its quoted patterns on spaces would deny valid calls.
+Anything else, and every internal error, fails open with a note on stderr, so a
+guard bug never blocks ordinary work. The user can always run a refused command
+with the `!` prefix, which bypasses tool hooks.
 
 Adapted from ECC (https://github.com/affaan-m/ecc, MIT License, Copyright (c)
 2026 Affaan Mustafa): scripts/hooks/block-no-verify.js, the destructive-command
@@ -42,6 +44,7 @@ import json
 import os
 import posixpath
 import re
+import signal
 import sys
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -1068,6 +1071,53 @@ def _classify_security(args: list[str]) -> list[Finding]:
     return []
 
 
+# ---- pkill --------------------------------------------------------------
+
+_PKILL_VALUE_FLAGS = frozenset("FGPUdgtu")
+_SIGNAL_NAMES = frozenset(name.removeprefix("SIG") for name in signal.Signals.__members__)
+
+
+def _is_pkill_signal(word: str) -> bool:
+    name = word[1:].upper()
+    return word.startswith("-") and (name.isdigit() or name.removeprefix("SIG") in _SIGNAL_NAMES)
+
+
+def _pkill_patterns(args: list[str]) -> list[str]:
+    """Patterns macOS pkill would match, or [] when `--` marks every one of them as deliberate."""
+    i = 1 if args and _is_pkill_signal(args[0]) else 0  # a signal is only valid first
+    while i < len(args):
+        w = args[i]
+        if w == "--":
+            return []
+        if not w.startswith("-") or w == "-":
+            return args[i:]
+        i += 1
+        if w.startswith("--"):
+            continue
+        for pos, flag in enumerate(w[1:], start=1):
+            if flag in _PKILL_VALUE_FLAGS:
+                if pos == len(w) - 1:  # the value is the next word, not glued on
+                    i += 1
+                break
+    return []
+
+
+def classify_pkill(words: list[str]) -> list[Finding]:
+    # macOS pkill stops reading flags at the first pattern, so `pkill -f server -n`
+    # also kills every process whose command line contains "-n": browser and
+    # Electron renderers, llama-server, dev servers.
+    for word in _pkill_patterns(words[1:])[1:]:
+        if word.startswith("-"):
+            return [
+                Finding(
+                    BLOCK,
+                    f"pkill reads {word!r} after the pattern as another pattern on macOS and kills every process "
+                    "matching it; put flags first, as in pkill -n -f PATTERN, and preview with pgrep",
+                )
+            ]
+    return []
+
+
 def classify_words(words: list[str], depth: int = 0) -> list[Finding]:
     words = unwrap(words)
     if not words or depth > MAX_DEPTH:
@@ -1087,6 +1137,8 @@ def classify_words(words: list[str], depth: int = 0) -> list[Finding]:
         return classify_rm(words)
     if base == "find":
         return classify_find(words, depth)
+    if base == "pkill":
+        return classify_pkill(words)
     if base in _SQL_CLIENTS:
         return classify_sql_text(" ".join(words[1:]))
     if base == "dd" and any(w.startswith("of=") for w in words[1:]):
