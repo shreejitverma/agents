@@ -41,14 +41,16 @@ echo "YAML:3:1: error: unknown key 'InsertNewlineAtEOF'" >&2
 echo "Error reading $PWD/.clang-format: Invalid argument" >&2
 exit 1
 """
-# Reads stdin as the hook feeds it, and echoes the edition it was given.
-RUSTFMT_STUB = """#!/bin/sh
-text=$(cat)
-case "$text" in
-  *SYNTAX*) echo "error: expected item" >&2; exit 1 ;;
-  *FMT*) echo "Diff in <stdin>:1:"; echo "edition $3" > "$PWD/edition.seen" ;;
-esac
-exit 0
+# Like cargo fmt in a workspace, finds no targets unless run beside a manifest.
+CARGO_STUB = """#!/bin/sh
+case "$*" in "fmt -- --check"*) ;; *) exit 2 ;; esac
+if [ ! -f Cargo.toml ]; then echo "Failed to find targets" >&2; exit 1; fi
+cat "$PWD/fmt.out"
+exit 1
+"""
+CARGO_ERROR_STUB = """#!/bin/sh
+echo "error: expected item, found FMT" >&2
+exit 1
 """
 SLEEP_STUB = "#!/bin/sh\nsleep 30\n"
 LONG_RUFF_STUB = """#!/bin/sh
@@ -156,45 +158,70 @@ class PostEditTest(unittest.TestCase):
         self.addCleanup(setattr, post_edit, "TIMEOUT_SECONDS", old)
         self.assertEqual(self.fb(self.write("a.cc", "FMT\n")), "")
 
-    # -- Payload handling --------------------------------------------------
-
     # -- Rust ------------------------------------------------------------
 
+    def rust_crate(self, fmt_out: str) -> Path:
+        self.stub("cargo", CARGO_STUB)
+        self.write("Cargo.toml", '[package]\nname = "x"\nedition = "2021"\n')
+        self.write("fmt.out", fmt_out)
+        return self.write("src/lib.rs", "pub fn f(){}\n")
+
     def test_rust_format_finding_reported_with_fix_command(self) -> None:
-        self.stub("rustfmt", RUSTFMT_STUB)
-        self.write("Cargo.toml", '[package]\nname = "x"\nedition = "2024"\n')
-        out = self.fb(self.write("src/lib.rs", "FMT\n"))
-        self.assertIn("rustfmt would reformat this file in 1 place; run: cargo fmt", out)
-        self.assertEqual((self.repo / "src/edition.seen").read_text(), "edition 2024\n")
+        path = self.repo / "src/lib.rs"
+        for header in (f"Diff in {path}:1:", f"Diff in {path} at line 1:"):
+            with self.subTest(header=header):
+                self.rust_crate(f"{header}\n-pub fn f(){{}}\n+pub fn f() {{}}\n")
+                out = self.fb(path)
+                fix = f"cargo fmt --manifest-path {self.repo / 'Cargo.toml'}"
+                self.assertIn(f"would reformat this file in 1 place; run: {fix}", out)
 
-    def test_rust_edition_inherited_from_the_workspace(self) -> None:
-        self.stub("rustfmt", RUSTFMT_STUB)
-        self.write("Cargo.toml", '[workspace]\nmembers = ["a"]\n[workspace.package]\nedition = "2021"\n')
-        self.write("a/Cargo.toml", '[package]\nname = "a"\nedition.workspace = true\n')
-        self.assertIn("rustfmt", self.fb(self.write("a/src/lib.rs", "FMT\n")))
-        self.assertEqual((self.repo / "a/src/edition.seen").read_text(), "edition 2021\n")
+    def test_rust_diffs_in_other_files_are_not_reported(self) -> None:
+        other = self.repo / "src/other.rs"
+        path = self.rust_crate(f"Diff in {other}:1:\n-fn g(){{}}\n+fn g() {{}}\n")
+        self.assertEqual(self.fb(path), "")
 
-    def test_rust_clean_syntax_error_and_no_manifest_are_silent(self) -> None:
-        self.stub("rustfmt", RUSTFMT_STUB)
-        self.assertEqual(self.fb(self.write("loose.rs", "FMT\n")), "")
-        self.write("Cargo.toml", '[package]\nname = "x"\nedition = "2024"\n')
-        self.assertEqual(self.fb(self.write("src/a.rs", "fn a() {}\n")), "")
-        self.assertEqual(self.fb(self.write("src/b.rs", "SYNTAX\n")), "")
+    def test_rust_counts_each_place_once(self) -> None:
+        path = self.repo / "src/lib.rs"
+        first = f"Diff in {path}:1:\n Diff in {path}:7:\n-Diff in {path}:8:\n+Diff in {path}:9:\n"
+        second = f"Diff in {path}:20:\n-fn g(){{}}\n+fn g() {{}}\n"
+        self.rust_crate(first + second + first)
+        self.assertIn("in 2 places;", self.fb(path))
 
-    def test_rust_manifest_broken_mid_edit_is_silent(self) -> None:
-        self.stub("rustfmt", RUSTFMT_STUB)
-        self.write("Cargo.toml", "[package\n")
-        self.assertEqual(self.fb(self.write("src/lib.rs", "FMT\n")), "")
+    def test_rust_without_a_manifest_in_the_repository_is_silent(self) -> None:
+        path = self.repo / "src/lib.rs"
+        self.rust_crate(f"Diff in {path}:1:\n")
+        for name in ("Cargo.toml", "fmt.out"):
+            (self.repo / name).rename(self.tmp / name)
+        self.assertEqual(self.fb(path), "")
 
-    def test_real_rustfmt_judges_only_the_edited_file(self) -> None:
-        real = shutil.which("rustfmt", path=self.old_path)
-        if real is None or subprocess.run([real, "--version"], capture_output=True).returncode != 0:
-            self.skipTest("rustfmt not installed")
+    def test_rust_cargo_error_and_missing_cargo_are_silent(self) -> None:
+        path = self.rust_crate("")
+        self.stub("cargo", CARGO_ERROR_STUB)
+        self.assertEqual(self.fb(path), "")
+        (self.bin / "cargo").unlink()
+        self.assertEqual(self.fb(path), "")
+
+    def test_real_cargo_fmt_decides_what_is_reported(self) -> None:
+        real = shutil.which("cargo", path=self.old_path)
+        if real is None or subprocess.run([real, "fmt", "--version"], capture_output=True).returncode != 0:
+            self.skipTest("cargo fmt not installed")
         os.environ["PATH"] = self.old_path
-        self.write("Cargo.toml", '[package]\nname = "x"\nedition = "2024"\n')
-        self.write("src/messy.rs", "pub fn f(){}\n")
-        self.assertEqual(self.fb(self.write("src/lib.rs", "mod messy;\n")), "")
-        self.assertIn("rustfmt would reformat", self.fb(self.repo / "src/messy.rs"))
+        self.write("Cargo.toml", '[workspace]\nmembers = ["a", "b"]\nresolver = "2"\n')
+        for name in ("a", "b"):
+            self.write(f"{name}/Cargo.toml", f'[package]\nname = "{name}"\nversion = "0.1.0"\nedition = "2021"\n')
+        self.write("b/src/lib.rs", "")
+        lib = self.write("a/src/lib.rs", "mod messy;\n#[rustfmt::skip]\nmod skipped;\n")
+        messy = self.write("a/src/messy.rs", 'pub fn f(){println!("Diff in {}",1);}\n')
+        skipped = self.write("a/src/skipped.rs", "pub fn f(){}\n")
+        undeclared = self.write("a/tests/fixtures/loose.rs", "pub fn f(){}\n")
+        self.assertIn("would reformat this file in 1 place;", self.fb(messy))
+        for path in (lib, skipped, undeclared):
+            with self.subTest(path=path.name):
+                self.assertEqual(self.fb(path), "")
+        self.write("a/Cargo.toml", "[package\n")
+        self.assertEqual(self.fb(messy), "")
+
+    # -- Payload handling --------------------------------------------------
 
     def test_other_suffixes_and_bad_payloads_are_silent(self) -> None:
         self.assertEqual(self.fb(self.write("README.md", "LINT FMT\n")), "")

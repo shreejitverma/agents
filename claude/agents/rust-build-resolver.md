@@ -29,7 +29,7 @@ Get the build green with the smallest change that is also correct, and leave the
 | E0432, E0433 | A missing feature, module, or dependency | Enable the feature or fix the path |
 | Two versions of one type | Duplicate crates in the tree | `cargo tree -d`, then align the versions |
 | `linking with cc failed` | A missing system library or the wrong target | Read the linker's own last lines; check `build.rs` and the target |
-| Lock file needs updating | `Cargo.toml` and `Cargo.lock` disagree | `cargo update -p <crate> --precise <version>`, never a blanket update |
+| Lock file needs updating | `Cargo.toml` and `Cargo.lock` disagree | Run `cargo update --workspace` to add what is missing, review the `Cargo.lock` diff, and return to `--locked`; use `cargo update -p <crate> --precise <version>` only to move a crate already locked, and never a blanket `cargo update` |
 
 ## Limits
 
