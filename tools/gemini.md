@@ -5,7 +5,7 @@
 - Put Gemini-only global additions that are not this operating manual in `~/.gemini/` alongside the linked manual, never inside it.
 
 Gemini reaches work through two different surfaces, and the difference matters.
-- `gemini` is the Gemini CLI, used directly for interactive and headless work.
+- `gemini` is the Gemini CLI. Since 2026-06-18 it no longer serves personal Ultra logins, so it runs on an API key and spends nothing from the plan; never pick it to use Ultra quota.
 - `agy` is the Antigravity CLI. Firstmate dispatches Gemini through `agy` because that is the only Gemini surface `quota-axi` can measure, and because the bare `gemini` harness is rejected by dispatch validation unless typed resolution is enabled.
 
 ### Rules and memory are separate files, deliberately
@@ -36,5 +36,5 @@ Neither is `all_models`, so firstmate's `quota-array-dispatch` counts an `agy` p
 
 ### Wiring
 Gemini has no part in the `no-mistakes` pipeline by default.
-When Claude and Grok are both exhausted, the gate can run Gemini only as `agent: acp:gemini`, which requires `acpx` to be installed; plain `agent: gemini` is not a supported value.
+When Claude and Grok are both exhausted, the gate can run on Ultra as `agent: antigravity`, which runs `agy` with every tool permission approved and takes its model from `agent_args_override.antigravity`; plain `agent: gemini` is not a supported value, and `acp:gemini` runs the Gemini CLI, which is off the plan.
 Restore `agent: auto` once Claude has runway again.
