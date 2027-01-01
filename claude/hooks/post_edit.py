@@ -133,7 +133,7 @@ def check_rust(path: Path) -> list[str]:
     if fmt is None:
         return []
     # It covers the whole crate, so keep only this file's diffs. A module shared
-    # by two targets is printed twice, hence the set. A syntax error or a broken
+    # by two targets is printed twice, hence the dict. A syntax error or a broken
     # manifest prints no diff, and the compiler reports it better.
     target = path.resolve()
     headers = {line: m[1] for line in fmt.stdout.split("\n") if (m := RUSTFMT_DIFF.fullmatch(line))}
