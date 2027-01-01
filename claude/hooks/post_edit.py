@@ -11,6 +11,8 @@ configures, and only those, so a repo without a config gets no opinion:
                   between the file and its repository root
     C and C++     clang-format --dry-run, when a .clang-format or _clang-format
                   sits between the file and its repository root
+    Rust          rustfmt --check, when a Cargo.toml sits between the file and
+                  its repository root; cargo fmt is every crate's own standard
 
 Findings go to stderr with exit code 2, which Claude Code shows to the model
 after the tool has already run, so it fixes them in the same turn instead of
@@ -22,7 +24,7 @@ gate stays no-mistakes and CI.
 
 The idea is adapted from ECC's post-edit quality hooks
 (https://github.com/affaan-m/ecc, MIT License, Copyright (c) 2026 Affaan
-Mustafa), rewritten for ruff and clang-format.
+Mustafa), rewritten for ruff, clang-format, and rustfmt.
 """
 
 from __future__ import annotations
@@ -34,6 +36,11 @@ import subprocess
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+
+try:
+    import tomllib
+except ImportError:  # Python 3.10 and older
+    tomllib = None
 
 TIMEOUT_SECONDS = 8  # per tool run; settings.json gives the hook 20 in total
 MAX_LINES = 30  # lines of findings shown per file, so a broken file cannot flood the context
@@ -64,14 +71,12 @@ def _pyproject_configures_ruff(path: Path) -> bool:
     return any(line.strip().startswith("[tool.ruff") for line in text.splitlines())
 
 
-def run(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str] | None:
+def run(argv: list[str], cwd: Path, stdin: str = "") -> subprocess.CompletedProcess[str] | None:
     """Run a tool; None when it is missing or does not finish in time."""
     if shutil.which(argv[0]) is None:
         return None
     try:
-        return subprocess.run(
-            argv, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT_SECONDS, stdin=subprocess.DEVNULL
-        )
+        return subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT_SECONDS, input=stdin)
     except (OSError, subprocess.TimeoutExpired):
         return None
 
@@ -118,6 +123,49 @@ def check_cpp(path: Path) -> list[str]:
     return [f"clang-format would reformat this file in {places} place{plural}; run: clang-format -i {path}"]
 
 
+def rust_edition(path: Path) -> str | None:
+    """Edition of the crate that owns path; None when no Cargo.toml in its repository says."""
+    if tomllib is None:
+        return None
+    inherited = False
+    for d in path.parents:
+        try:
+            manifest = tomllib.loads((d / "Cargo.toml").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            manifest = {}
+        except (OSError, ValueError):  # unreadable, or broken mid-edit
+            return None
+        package = manifest.get("package")
+        if isinstance(package, dict) and not inherited:
+            edition = package.get("edition", "2015")
+            if isinstance(edition, str):
+                return edition
+            inherited = True  # edition.workspace = true
+        if inherited and "workspace" in manifest:
+            edition = manifest["workspace"].get("package", {}).get("edition")
+            return edition if isinstance(edition, str) else None
+        if (d / ".git").exists():
+            return None
+    return None
+
+
+def check_rust(path: Path) -> list[str]:
+    edition = rust_edition(path)
+    if edition is None:
+        return []
+    # Through stdin: given a path, rustfmt also checks every module the file
+    # declares, which would blame this edit for other files. From the file's
+    # directory, rustup picks the project's toolchain and rustfmt its config.
+    fmt = run(["rustfmt", "--check", "--edition", edition], path.parent, path.read_text(encoding="utf-8"))
+    # Count diffs and ignore the exit code: on stdin, rustfmt exits 0 even when it
+    # prints one. A syntax error prints none, and the compiler reports it better.
+    places = fmt.stdout.count("Diff in ") if fmt is not None else 0
+    if places == 0:
+        return []
+    plural = "s" if places != 1 else ""
+    return [f"rustfmt would reformat this file in {places} place{plural}; run: cargo fmt"]
+
+
 def feedback(payload: Mapping[str, object], env: Mapping[str, str]) -> str:
     """Return the findings text for Claude (empty when there is nothing to say)."""
     if env.get("CLAUDE_POST_EDIT_DISABLE") == "1":
@@ -139,6 +187,8 @@ def feedback(payload: Mapping[str, object], env: Mapping[str, str]) -> str:
         findings = check_python(path)
     elif suffix in CPP_SUFFIXES:
         findings = check_cpp(path)
+    elif suffix == ".rs":
+        findings = check_rust(path)
     else:
         return ""
     if not findings:

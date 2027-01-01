@@ -41,6 +41,15 @@ echo "YAML:3:1: error: unknown key 'InsertNewlineAtEOF'" >&2
 echo "Error reading $PWD/.clang-format: Invalid argument" >&2
 exit 1
 """
+# Reads stdin as the hook feeds it, and echoes the edition it was given.
+RUSTFMT_STUB = """#!/bin/sh
+text=$(cat)
+case "$text" in
+  *SYNTAX*) echo "error: expected item" >&2; exit 1 ;;
+  *FMT*) echo "Diff in <stdin>:1:"; echo "edition $3" > "$PWD/edition.seen" ;;
+esac
+exit 0
+"""
 SLEEP_STUB = "#!/bin/sh\nsleep 30\n"
 LONG_RUFF_STUB = """#!/bin/sh
 [ "$1" = check ] || exit 0
@@ -148,6 +157,44 @@ class PostEditTest(unittest.TestCase):
         self.assertEqual(self.fb(self.write("a.cc", "FMT\n")), "")
 
     # -- Payload handling --------------------------------------------------
+
+    # -- Rust ------------------------------------------------------------
+
+    def test_rust_format_finding_reported_with_fix_command(self) -> None:
+        self.stub("rustfmt", RUSTFMT_STUB)
+        self.write("Cargo.toml", '[package]\nname = "x"\nedition = "2024"\n')
+        out = self.fb(self.write("src/lib.rs", "FMT\n"))
+        self.assertIn("rustfmt would reformat this file in 1 place; run: cargo fmt", out)
+        self.assertEqual((self.repo / "src/edition.seen").read_text(), "edition 2024\n")
+
+    def test_rust_edition_inherited_from_the_workspace(self) -> None:
+        self.stub("rustfmt", RUSTFMT_STUB)
+        self.write("Cargo.toml", '[workspace]\nmembers = ["a"]\n[workspace.package]\nedition = "2021"\n')
+        self.write("a/Cargo.toml", '[package]\nname = "a"\nedition.workspace = true\n')
+        self.assertIn("rustfmt", self.fb(self.write("a/src/lib.rs", "FMT\n")))
+        self.assertEqual((self.repo / "a/src/edition.seen").read_text(), "edition 2021\n")
+
+    def test_rust_clean_syntax_error_and_no_manifest_are_silent(self) -> None:
+        self.stub("rustfmt", RUSTFMT_STUB)
+        self.assertEqual(self.fb(self.write("loose.rs", "FMT\n")), "")
+        self.write("Cargo.toml", '[package]\nname = "x"\nedition = "2024"\n')
+        self.assertEqual(self.fb(self.write("src/a.rs", "fn a() {}\n")), "")
+        self.assertEqual(self.fb(self.write("src/b.rs", "SYNTAX\n")), "")
+
+    def test_rust_manifest_broken_mid_edit_is_silent(self) -> None:
+        self.stub("rustfmt", RUSTFMT_STUB)
+        self.write("Cargo.toml", "[package\n")
+        self.assertEqual(self.fb(self.write("src/lib.rs", "FMT\n")), "")
+
+    def test_real_rustfmt_judges_only_the_edited_file(self) -> None:
+        real = shutil.which("rustfmt", path=self.old_path)
+        if real is None or subprocess.run([real, "--version"], capture_output=True).returncode != 0:
+            self.skipTest("rustfmt not installed")
+        os.environ["PATH"] = self.old_path
+        self.write("Cargo.toml", '[package]\nname = "x"\nedition = "2024"\n')
+        self.write("src/messy.rs", "pub fn f(){}\n")
+        self.assertEqual(self.fb(self.write("src/lib.rs", "mod messy;\n")), "")
+        self.assertIn("rustfmt would reformat", self.fb(self.repo / "src/messy.rs"))
 
     def test_other_suffixes_and_bad_payloads_are_silent(self) -> None:
         self.assertEqual(self.fb(self.write("README.md", "LINT FMT\n")), "")
