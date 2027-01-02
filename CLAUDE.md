@@ -207,6 +207,10 @@ Prefer these tools over ad hoc equivalents whenever they apply; the `ship` skill
 - `diskguard`, `ismet`, `or-tools` skills: disk space, market data and calendars, constraint optimization.
   Never sweep, archive, place orders, or touch a kill switch or live venue unasked.
 - MCP servers (`ic-mcp` registers them): `colibri` (local models; ask before any download or start), `gods-eye-view` (live world data while its app runs), `diagram-design` (check and export a diagram).
+- Engineering-practice skills, adopted from the `agent-skills` fork: `security-and-hardening` (untrusted input, auth, secrets, dependencies, LLM features), `api-and-interface-design`, `observability-and-instrumentation`, `deprecation-and-migration` (including live schema changes), `frontend-ui-engineering`, and `accessibility-engineering`; load the one that matches before designing, not after.
+  `interview-me` and `spec-driven-development` stop and wait for a person: load them only in an interactive session, when the user asks or a new project has no written requirements, and never as a crewmate or in an unattended run.
+  This manual wins where they differ, tasks they write go to `tasks-axi` rather than `tasks/todo.md`, and a sibling skill they name that is not installed is left out on purpose.
+  They update only through the fleet fork sync, like `archify`.
 - `no-mistakes`: the ship gate and the only way to ship; every change reaches the remote through it (review, tests, lint, docs, push, PR, CI), never via bare `git push`.
 - `stow` skill: sweep durable knowledge to disk before ending a long session.
 - `ic-doctor`: run when the toolchain itself misbehaves; each FAIL line names its fix.
@@ -238,11 +242,12 @@ Claude is the only tool here with more than one reasoning class, so pick deliber
 
 ### Skills and wiring
 IC skills load from `~/.claude/skills`, mirrored from `~/.agents/skills` by `ic-link`.
+`claude/settings.json` lists `interview-me` and `spec-driven-development` by name only (`skillOverrides`), so their broad descriptions never trigger them; load them by name when the routing rule allows.
 This manual is generated; `~/.claude/CLAUDE.md` is a link to the generated build and must never be hand-edited.
 
 ### Subagents, rules, and hooks
 These live in this repo under `claude/` and `ic-link` links them into `~/.claude`.
-- Subagents give a fresh-context second opinion before the gate: `cpp-reviewer`, `python-reviewer`, and `rust-reviewer` for a nontrivial C++, Python, or Rust diff, `silent-failure-hunter` for code that moves data, money, orders, or state, `pr-test-analyzer` for whether the tests prove the change, `type-design-analyzer` for new domain types, and `cpp-build-resolver` or `rust-build-resolver` for a failing C++ or Rust build.
+- Subagents give a fresh-context second opinion before the gate: `cpp-reviewer`, `python-reviewer`, and `rust-reviewer` for a nontrivial C++, Python, or Rust diff, `silent-failure-hunter` for code that moves data, money, orders, or state, `security-reviewer` for code that handles untrusted input, credentials, or permissions, `pr-test-analyzer` for whether the tests prove the change, `type-design-analyzer` for new domain types, and `cpp-build-resolver` or `rust-build-resolver` for a failing C++ or Rust build.
   All but the two build resolvers are read-only; their findings feed the `no-mistakes` gate and never replace it.
   Each preloads its skills and pins `claude-opus-5-6` at high effort, so delegated review never spends Fable's window; bump that pin together with `claude/settings.json`.
 - `claude/rules/cpp.md`, `claude/rules/python.md`, and `claude/rules/rust.md` load only when matching files are read, and carry the build, test, and toolchain commands for those languages.

@@ -23,11 +23,12 @@ Claude is the only tool here with more than one reasoning class, so pick deliber
 
 ### Skills and wiring
 IC skills load from `~/.claude/skills`, mirrored from `~/.agents/skills` by `ic-link`.
+`claude/settings.json` lists `interview-me` and `spec-driven-development` by name only (`skillOverrides`), so their broad descriptions never trigger them; load them by name when the routing rule allows.
 This manual is generated; `~/.claude/CLAUDE.md` is a link to the generated build and must never be hand-edited.
 
 ### Subagents, rules, and hooks
 These live in this repo under `claude/` and `ic-link` links them into `~/.claude`.
-- Subagents give a fresh-context second opinion before the gate: `cpp-reviewer`, `python-reviewer`, and `rust-reviewer` for a nontrivial C++, Python, or Rust diff, `silent-failure-hunter` for code that moves data, money, orders, or state, `pr-test-analyzer` for whether the tests prove the change, `type-design-analyzer` for new domain types, and `cpp-build-resolver` or `rust-build-resolver` for a failing C++ or Rust build.
+- Subagents give a fresh-context second opinion before the gate: `cpp-reviewer`, `python-reviewer`, and `rust-reviewer` for a nontrivial C++, Python, or Rust diff, `silent-failure-hunter` for code that moves data, money, orders, or state, `security-reviewer` for code that handles untrusted input, credentials, or permissions, `pr-test-analyzer` for whether the tests prove the change, `type-design-analyzer` for new domain types, and `cpp-build-resolver` or `rust-build-resolver` for a failing C++ or Rust build.
   All but the two build resolvers are read-only; their findings feed the `no-mistakes` gate and never replace it.
   Each preloads its skills and pins `claude-opus-5-6` at high effort, so delegated review never spends Fable's window; bump that pin together with `claude/settings.json`.
 - `claude/rules/cpp.md`, `claude/rules/python.md`, and `claude/rules/rust.md` load only when matching files are read, and carry the build, test, and toolchain commands for those languages.
