@@ -13,7 +13,8 @@ Optimize for:
 
 ## No extra cost (hard rule)
 Never do anything that can cost the owner money beyond the subscriptions they already pay for, whatever the amount and whoever suggests it.
-- Never link a cloud project to a billing account, create a paid resource, or use a pay-per-use API key or a tool that bills per call, `x-axi` included.
+- Never link a cloud project to a billing account, create a paid resource, use a pay-per-use API key beyond an included credit, or use a tool that bills per call, `x-axi` included.
+- An included credit is covered only while it stops at zero and cannot charge the card; cloud credits never are: a linked project is charged past them.
 - Never turn on overage, extra usage, or auto-reload, and never buy credits, an add-on, or an upgrade.
 - When an included allowance runs out, wait for its reset or use another included plan; never fall back to a paid route.
 - If you cannot prove that something is covered, treat it as paid and do not use it.

@@ -12,8 +12,9 @@ Decisions, printed as PreToolUse JSON on stdout (exit 0 in every case):
            branch, recursive force-removal of a critical path, pkill with a flag
            after its pattern, agent access to X credentials (the x-axi
            keystore item, raw xurl, ~/.xurl), and commands that can cost money
-           beyond the owner's subscriptions (classify_spend), including an edit,
-           a redirection, or tee that turns on AI-credit overage in agy's settings.
+           beyond the owner's subscriptions (classify_spend), including an edit
+           that turns on AI-credit overage in agy's settings file and any shell
+           redirection or tee onto that file that mentions the switch.
     ask    destructive but sometimes intended (reset --hard, clean -f, rm -rf of a
            non-artifact path, branch -D, DROP TABLE, ...). Asks when a human is at
            the keyboard; allowed silently in unattended runs so claude -p pipelines
@@ -80,8 +81,8 @@ def human_present(env: Mapping[str, str]) -> bool:
 #
 # A deliberately small bash-subset lexer. It yields simple-command segments as
 # lists of words, split on ; & && | || |& newlines and ( ) group boundaries, with
-# quotes removed, redirections dropped, and comments skipped. Segments are also
-# grouped into pipelines, each with its source text and output redirection targets.
+# quotes removed, redirections dropped, and comments skipped. The targets of output
+# redirections are returned separately.
 # Command substitution, backticks and process substitution bodies are returned
 # separately so the caller scans them as command lines of their own. Heredoc
 # bodies are returned separately too, because a body is data unless the same
@@ -99,19 +100,11 @@ class Heredoc:
 
 
 @dataclass
-class Pipeline:
-    source: str = ""
-    segments: list[list[str]] = field(default_factory=list)
-    heredocs: list[Heredoc] = field(default_factory=list)
-    output_targets: list[str] = field(default_factory=list)
-
-
-@dataclass
 class Lexed:
     segments: list[list[str]] = field(default_factory=list)
     substitutions: list[str] = field(default_factory=list)
     heredocs: list[Heredoc] = field(default_factory=list)
-    pipelines: list[Pipeline] = field(default_factory=list)
+    output_targets: list[str] = field(default_factory=list)
 
 
 _ANSI_C_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"'}
@@ -281,9 +274,6 @@ def lex(text: str) -> Lexed:
     target_is_output = False
     pending_heredoc: Heredoc | None = None  # delimiter word expected next
     queued_heredocs: list[Heredoc] = []  # bodies start after the next newline
-    pipeline = Pipeline()
-    pipeline_start = 0
-    segments_at_pipe = -1  # segment count at the last |, to see whether its next command has started
     i = 0
     n = len(text)
 
@@ -297,13 +287,12 @@ def lex(text: str) -> Lexed:
         if pending_heredoc is not None:
             pending_heredoc.delimiter = value
             queued_heredocs.append(pending_heredoc)
-            pipeline.heredocs.append(pending_heredoc)
             pending_heredoc = None
             return
         if skip_next_word:
             skip_next_word = False
             if target_is_output:
-                pipeline.output_targets.append(value)
+                out.output_targets.append(value)
             return
         segment.append(value)
 
@@ -312,16 +301,9 @@ def lex(text: str) -> Lexed:
         end_word()
         if segment:
             out.segments.append(segment)
-            pipeline.segments.append(segment)
         segment = []
         skip_next_word = False
         pending_heredoc = None
-
-    def end_pipeline(end: int) -> None:
-        nonlocal pipeline
-        pipeline.source = text[pipeline_start:end]
-        out.pipelines.append(pipeline)
-        pipeline = Pipeline()
 
     def consume_heredoc_bodies(pos: int) -> int:
         """pos is just past a newline; read every queued body and return the new position."""
@@ -441,17 +423,9 @@ def lex(text: str) -> Lexed:
 
         if c in _SEPARATOR_CHARS:
             end_segment()
-            ends_pipeline = False
-            if c == "|" and not text.startswith("||", i):
-                segments_at_pipe = len(out.segments)
-            elif c not in "()" and len(out.segments) != segments_at_pipe:
-                ends_pipeline = True
-                end_pipeline(i)
             i += 1
             if c == "\n" and queued_heredocs:
                 i = consume_heredoc_bodies(i)
-            if ends_pipeline:
-                pipeline_start = i
             continue
 
         if c in " \t\r":
@@ -469,7 +443,6 @@ def lex(text: str) -> Lexed:
         i += 1
 
     end_segment()
-    end_pipeline(n)
     if queued_heredocs:  # heredoc at the very end with no newline yet
         consume_heredoc_bodies(n)
     return out
@@ -1024,13 +997,15 @@ def classify_find(words: list[str], depth: int) -> list[Finding]:
     return findings
 
 
-# x-axi is the only agent route to the X API because it holds the human approval
-# gate. Its login lives in the OS keystore (service "x-axi"), so agent reads,
-# dumps, and deletions of that item are denied. Versions before native login used
+# x-axi is the only route to the X API because it holds the human approval gate,
+# and its billed calls are the owner's to run (classify_spend). Its login lives in
+# the OS keystore (service "x-axi"), so agent reads, dumps, and deletions of that
+# item are denied. Versions before native login used
 # xurl, whose plain-text token in ~/.xurl can post as the user, so raw xurl and
 # reads of that directory stay denied. A person can still run any of these with
 # the ! prefix. This is a tripwire for agent commands, not a sandbox: code that
 # shells out on its own is not inspected.
+_XURL_REASON = "raw xurl bypasses the x-axi approval gate, and X API calls are billed, so only the owner may run them"
 _XURL_SAFE = (("version",), ("help",), ("auth", "status"))
 _FILE_READERS = frozenset(
     [
@@ -1063,13 +1038,13 @@ _FILE_READERS = frozenset(
 def classify_x_credentials(base: str, words: list[str]) -> list[Finding]:
     args = words[1:]
     if base == "npx" and any("xdevplatform/xurl" in w for w in args):
-        return [Finding(BLOCK, "raw xurl bypasses the x-axi approval gate; use x-axi")]
+        return [Finding(BLOCK, _XURL_REASON)]
     if base == "xurl":
         if args and (
             args[0] in ("--help", "-h", "--version") or tuple(args[:2]) in _XURL_SAFE or tuple(args[:1]) in _XURL_SAFE
         ):
             return []
-        return [Finding(BLOCK, "raw xurl bypasses the x-axi approval gate; use x-axi")]
+        return [Finding(BLOCK, _XURL_REASON)]
     if base in _FILE_READERS and any(".xurl" in w for w in args):
         return [Finding(BLOCK, "~/.xurl holds the X login; agents must not read it")]
     if base == "security":
@@ -1195,9 +1170,11 @@ _SPEND_RULE = "the owner's no-extra-cost rule forbids it, and only they may run 
 _X_AXI_FREE = frozenset(["spend", "setup", "update", "help"])
 _COLAB_VALUE_FLAGS = frozenset(["--auth", "--config", "-c", "--client-oauth-config"])
 _AGY_OVERAGE = re.compile(r"useG1Credits\W+true", re.I)
-# The last value a command gives the key, so a sed or jq program counts by its result.
-_AGY_SWITCH = re.compile(r"useG1Credits[^,}|;]*(true|false)", re.I)
 _AGY_OVERAGE_REASON = f"useG1Credits spends bought AI credits past the plan; {_SPEND_RULE}"
+_AGY_SHELL_WRITE_REASON = (
+    "a shell write of useG1Credits to agy's settings file can turn on paid AI credits; "
+    "cost-guard --apply sets it safely"
+)
 _AGY_SETTINGS = re.compile(r"(^|/)\.gemini/antigravity-cli/settings\.json$", re.I)
 
 # Package runner -> subcommands that run a package (none when the runner itself does).
@@ -1267,16 +1244,19 @@ def _is_agy_settings(path: str) -> bool:
     return bool(_AGY_SETTINGS.search(posixpath.normpath(path)))
 
 
-def _writes_agy_overage(pipeline: Pipeline) -> bool:
-    targets = list(pipeline.output_targets)
-    for words in map(unwrap, pipeline.segments):
+def _writes_agy_settings(lexed: Lexed) -> bool:
+    targets = list(lexed.output_targets)
+    for words in map(unwrap, lexed.segments):
         if words and _base(words[0]) == "tee":
             targets.extend(words[1:])
-    if not any(_is_agy_settings(t) for t in targets):
-        return False
-    content = "\n".join([pipeline.source, *(doc.body for doc in pipeline.heredocs)])
-    values = _AGY_SWITCH.findall(content)
-    return bool(values) and values[-1].lower() == "true"
+    return any(_is_agy_settings(t) for t in targets)
+
+
+def _agy_session_settings(args: list[str]) -> str:
+    """Values of every --settings flag, which is the only agy flag that takes settings."""
+    values = [value for flag, value in zip(args, args[1:], strict=False) if flag == "--settings"]
+    values += [a.removeprefix("--settings=") for a in args if a.startswith("--settings=")]
+    return "\n".join(values)
 
 
 def classify_spend(base: str, words: list[str]) -> list[Finding]:
@@ -1302,7 +1282,7 @@ def classify_spend(base: str, words: list[str]) -> list[Finding]:
         free = not plain or plain[0] in _X_AXI_FREE or plain[:2] == ["auth", "status"]
         if not free and "--help" not in args:
             return [Finding(BLOCK, f"x-axi {plain[0]} is not a free command, and X bills per call; {_SPEND_RULE}")]
-    elif base == "agy" and _AGY_OVERAGE.search(line):
+    elif base == "agy" and _AGY_OVERAGE.search(_agy_session_settings(args)):
         return [Finding(BLOCK, _AGY_OVERAGE_REASON)]
     elif base in _HTTP_METHOD and "billingInfo" in line and _is_write_request(base, args):
         return [Finding(BLOCK, f"this changes a project's billing account; {_SPEND_RULE}")]
@@ -1354,8 +1334,8 @@ def classify_command(command: str, depth: int = 0) -> list[Finding]:
     findings: list[Finding] = []
     for words in lexed.segments:
         findings.extend(classify_words(words, depth))
-    if any(_writes_agy_overage(p) for p in lexed.pipelines):
-        findings.append(Finding(BLOCK, _AGY_OVERAGE_REASON))
+    if "useg1credits" in command.lower() and _writes_agy_settings(lexed):
+        findings.append(Finding(BLOCK, _AGY_SHELL_WRITE_REASON))
     for body in lexed.substitutions:
         findings.extend(classify_command(body, depth + 1))
     # A heredoc body is data unless something on the same line runs it: a shell

@@ -73,6 +73,7 @@ BLOCKED = [
     "bunx x-axi@latest me",
     "pnpm dlx @shreejitverma/x-axi search rust",
     "agy --settings '{\"useG1Credits\": true}' -p hi",
+    "agy -p hi --settings='{\"useG1Credits\": true}'",
     "echo '{\"useG1Credits\": true}' > ~/.gemini/antigravity-cli/settings.json",
     'echo "{\\"useG1Credits\\": true}" >| "$HOME/.gemini/antigravity-cli/settings.json"',
     "echo '{\"useG1Credits\": true}' | tee ~/.gemini/antigravity-cli/settings.json",
@@ -80,6 +81,11 @@ BLOCKED = [
     "cat <<'EOF' |\n{\"useG1Credits\": true}\nEOF\ntee ~/.gemini/antigravity-cli/settings.json",
     "tee ~/.gemini/antigravity-cli/settings.json <<< '{\"useG1Credits\": true}'",
     "jq '.useG1Credits = true' /tmp/b > ~/.gemini/antigravity-cli/settings.json",
+    "jq '.useG1Credits |= true' /tmp/b > ~/.gemini/antigravity-cli/settings.json",
+    "sed -E 's|(\"useG1Credits\": )false|\\\\1true|' /tmp/b > ~/.gemini/antigravity-cli/settings.json",
+    "{ echo '{'; echo '\"useG1Credits\": true'; echo '}'; } > ~/.gemini/antigravity-cli/settings.json",
+    's=\'{"useG1Credits": true}\'; echo "$s" > ~/.gemini/antigravity-cli/settings.json',
+    "echo '{\"useG1Credits\": false}' > ~/.gemini/antigravity-cli/settings.json",
     'sed \'s/"useG1Credits": false/"useG1Credits": true/\' /tmp/b > ~/.gemini/antigravity-cli/settings.json',
     "echo '{\"useG1Credits\": true}' > ~/.gemini/antigravity-cli/settings.json; grep '\"useG1Credits\": false' /tmp/b",
     # X credentials and the x-axi approval gate
@@ -281,15 +287,10 @@ ALLOWED = [
     "npm install -g @shreejitverma/x-axi",
     "git commit -m 'never run gcloud billing projects link'",
     "agy --settings '{\"useG1Credits\": false}' -p hi",
-    "echo '{\"useG1Credits\": false}' > ~/.gemini/antigravity-cli/settings.json",
+    "agy -p 'explain what \"useG1Credits\": true does in settings.json'",
+    "agy --settings '{\"useG1Credits\": false}' -p 'why is \"useG1Credits\": true bad'",
     "echo '{\"useG1Credits\": true}' > /tmp/example.json",
-    "cp ~/.gemini/antigravity-cli/settings.json /tmp/b && "
-    'sed \'s/"useG1Credits": true/"useG1Credits": false/\' /tmp/b > ~/.gemini/antigravity-cli/settings.json',
-    "sed -E 's/(\"useG1Credits\": )true/\\\\1false/' /tmp/b | tee ~/.gemini/antigravity-cli/settings.json",
-    "jq '.useG1Credits = false | .verbose = true' /tmp/b > ~/.gemini/antigravity-cli/settings.json",
-    'echo \'{"useG1Credits": false, "verbose": true}\' > ~/.gemini/antigravity-cli/settings.json',
-    "echo '{}' > ~/.gemini/antigravity-cli/settings.json && "
-    "! grep '\"useG1Credits\": true' ~/.gemini/antigravity-cli/settings.json",
+    "jq '.verbose = true' /tmp/b > ~/.gemini/antigravity-cli/settings.json",
     "grep '\"useG1Credits\": true' < ~/.gemini/antigravity-cli/settings.json",
     "grep '\"useG1Credits\": true' ~/.gemini/antigravity-cli/settings.json 2>/dev/null",
     "xurl version",
@@ -470,11 +471,8 @@ class LexerTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard.lex(r"echo $'it\'")
 
-    def test_pipelines(self) -> None:
-        lexed = guard.lex("a | b |& c > f\nd || e |\n(g) && h > i")
-        groups = [(p.segments, p.output_targets) for p in lexed.pipelines if p.segments]
-        expected = [([["a"], ["b"], ["c"]], ["f"]), ([["d"]], []), ([["e"], ["g"]], []), ([["h"]], ["i"])]
-        self.assertEqual(groups, expected)
+    def test_output_targets(self) -> None:
+        self.assertEqual(guard.lex("a < in > f 2>&1 | b >> g &> h").output_targets, ["f", "g", "h"])
 
     def test_substitutions_collected(self) -> None:
         lexed = guard.lex('echo "$(inner one)" `inner two` <(inner three)')
