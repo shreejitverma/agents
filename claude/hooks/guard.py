@@ -10,8 +10,11 @@ Decisions, printed as PreToolUse JSON on stdout (exit 0 in every case):
 
     block  always deny: bypassing git hooks, force-pushing or deleting a shared
            branch, recursive force-removal of a critical path, pkill with a flag
-           after its pattern, and agent access to X credentials (the x-axi
-           keystore item, raw xurl, ~/.xurl).
+           after its pattern, agent access to X credentials (the x-axi
+           keystore item, raw xurl, ~/.xurl), and commands that can cost money
+           beyond the owner's subscriptions (classify_spend), including an edit
+           that turns on AI-credit overage in agy's settings file and any shell
+           redirection or tee onto that file that mentions the switch.
     ask    destructive but sometimes intended (reset --hard, clean -f, rm -rf of a
            non-artifact path, branch -D, DROP TABLE, ...). Asks when a human is at
            the keyboard; allowed silently in unattended runs so claude -p pipelines
@@ -26,8 +29,10 @@ FM_TASK_ID is unset (firstmate exports it into every ship and scout pane).
 This is a backstop against accidents, not a sandbox: a determined caller can
 always reach the same effect some other way (a script file, python -c, ...).
 When the command cannot be parsed, a crude split on separators is run through
-the git and rm classifiers and only an always-deny marker still blocks; pkill is
-left out because splitting its quoted patterns on spaces would deny valid calls.
+the git and rm classifiers, and through the gcloud and colab spend checks where
+one of those starts a piece, and only an always-deny marker still blocks; pkill is
+left out because splitting its quoted patterns on spaces would deny valid calls,
+and x-axi because prose that starts with its name would count as a billed command.
 Anything else, and every internal error, fails open with a note on stderr, so a
 guard bug never blocks ordinary work. The user can always run a refused command
 with the `!` prefix, which bypasses tool hooks.
@@ -48,6 +53,7 @@ import signal
 import sys
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 
 BLOCK = "block"
 ASK = "ask"
@@ -75,7 +81,8 @@ def human_present(env: Mapping[str, str]) -> bool:
 #
 # A deliberately small bash-subset lexer. It yields simple-command segments as
 # lists of words, split on ; & && | || |& newlines and ( ) group boundaries, with
-# quotes removed, redirections and their targets dropped, and comments skipped.
+# quotes removed, redirections dropped, and comments skipped. The targets of output
+# redirections are returned separately.
 # Command substitution, backticks and process substitution bodies are returned
 # separately so the caller scans them as command lines of their own. Heredoc
 # bodies are returned separately too, because a body is data unless the same
@@ -97,6 +104,28 @@ class Lexed:
     segments: list[list[str]] = field(default_factory=list)
     substitutions: list[str] = field(default_factory=list)
     heredocs: list[Heredoc] = field(default_factory=list)
+    output_targets: list[str] = field(default_factory=list)
+
+
+_ANSI_C_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"'}
+
+
+def _read_ansi_c_quoted(text: str, i: int) -> tuple[str, int]:
+    """Read a $'...' string whose body starts at i; return (value, index past the closing quote).
+
+    Numeric and rare escapes are kept as written.
+    """
+    value: list[str] = []
+    while i < len(text):
+        if text[i] == "'":
+            return "".join(value), i + 1
+        if text[i] == "\\":
+            value.append(_ANSI_C_ESCAPES.get(text[i + 1 : i + 2], text[i : i + 2]))
+            i += 2
+            continue
+        value.append(text[i])
+        i += 1
+    raise ValueError("unterminated $'...' quote")
 
 
 def _read_heredoc_body(text: str, pos: int, delimiter: str, strip_tabs: bool) -> tuple[str, int, bool]:
@@ -173,6 +202,9 @@ def _match_close(text: str, start: int, open_ch: str, close_ch: str, code: bool 
                     return -1
             heredocs = []
             continue
+        if text.startswith("$'", i):
+            _, i = _read_ansi_c_quoted(text, i + 2)
+            continue
         if c == "'":
             j = text.find("'", i + 1)
             if j == -1:
@@ -239,6 +271,7 @@ def lex(text: str) -> Lexed:
     word: list[str] = []
     in_word = False
     skip_next_word = False  # the word after a redirection operator is its target
+    target_is_output = False
     pending_heredoc: Heredoc | None = None  # delimiter word expected next
     queued_heredocs: list[Heredoc] = []  # bodies start after the next newline
     i = 0
@@ -258,6 +291,8 @@ def lex(text: str) -> Lexed:
             return
         if skip_next_word:
             skip_next_word = False
+            if target_is_output:
+                out.output_targets.append(value)
             return
         segment.append(value)
 
@@ -289,6 +324,12 @@ def lex(text: str) -> Lexed:
                 word.append(text[i + 1])
             in_word = True
             i += 2
+            continue
+
+        if text.startswith("$'", i):
+            value, i = _read_ansi_c_quoted(text, i + 2)
+            word.append(value)
+            in_word = True
             continue
 
         if c == "'":
@@ -368,6 +409,7 @@ def lex(text: str) -> Lexed:
                     i += 1
             else:
                 skip_next_word = True
+                target_is_output = ">" in op
             continue
 
         if c == "&" and i + 1 < n and text[i + 1] == ">":  # &> and &>> redirect both streams
@@ -376,6 +418,7 @@ def lex(text: str) -> Lexed:
             if i < n and text[i] == ">":
                 i += 1
             skip_next_word = True
+            target_is_output = True
             continue
 
         if c in _SEPARATOR_CHARS:
@@ -954,13 +997,15 @@ def classify_find(words: list[str], depth: int) -> list[Finding]:
     return findings
 
 
-# x-axi is the only agent route to the X API because it holds the human approval
-# gate. Its login lives in the OS keystore (service "x-axi"), so agent reads,
-# dumps, and deletions of that item are denied. Versions before native login used
+# x-axi is the only route to the X API because it holds the human approval gate,
+# and its billed calls are the owner's to run (classify_spend). Its login lives in
+# the OS keystore (service "x-axi"), so agent reads, dumps, and deletions of that
+# item are denied. Versions before native login used
 # xurl, whose plain-text token in ~/.xurl can post as the user, so raw xurl and
 # reads of that directory stay denied. A person can still run any of these with
 # the ! prefix. This is a tripwire for agent commands, not a sandbox: code that
 # shells out on its own is not inspected.
+_XURL_REASON = "raw xurl bypasses the x-axi approval gate, and X API calls are billed, so only the owner may run them"
 _XURL_SAFE = (("version",), ("help",), ("auth", "status"))
 _FILE_READERS = frozenset(
     [
@@ -993,13 +1038,13 @@ _FILE_READERS = frozenset(
 def classify_x_credentials(base: str, words: list[str]) -> list[Finding]:
     args = words[1:]
     if base == "npx" and any("xdevplatform/xurl" in w for w in args):
-        return [Finding(BLOCK, "raw xurl bypasses the x-axi approval gate; use x-axi")]
+        return [Finding(BLOCK, _XURL_REASON)]
     if base == "xurl":
         if args and (
             args[0] in ("--help", "-h", "--version") or tuple(args[:2]) in _XURL_SAFE or tuple(args[:1]) in _XURL_SAFE
         ):
             return []
-        return [Finding(BLOCK, "raw xurl bypasses the x-axi approval gate; use x-axi")]
+        return [Finding(BLOCK, _XURL_REASON)]
     if base in _FILE_READERS and any(".xurl" in w for w in args):
         return [Finding(BLOCK, "~/.xurl holds the X login; agents must not read it")]
     if base == "security":
@@ -1118,6 +1163,132 @@ def classify_pkill(words: list[str]) -> list[Finding]:
     return []
 
 
+# The owner's card is charged only for what their subscriptions do not include,
+# and a Google Cloud project can bill only once it is linked to a billing
+# account, so the link is the step to refuse. Every X API call is billed.
+_SPEND_RULE = "the owner's no-extra-cost rule forbids it, and only they may run it"
+_X_AXI_FREE = frozenset(["spend", "setup", "update", "help"])
+_COLAB_VALUE_FLAGS = frozenset(["--auth", "--config", "-c", "--client-oauth-config"])
+_AGY_OVERAGE = re.compile(r"useG1Credits\W+true", re.I)
+_AGY_OVERAGE_REASON = f"useG1Credits spends bought AI credits past the plan; {_SPEND_RULE}"
+_AGY_SHELL_WRITE_REASON = (
+    "a shell write of useG1Credits to agy's settings file can turn on paid AI credits; "
+    "cost-guard --apply sets it safely"
+)
+_AGY_SETTINGS = re.compile(r"(^|/)\.gemini/antigravity-cli/settings\.json$", re.I)
+
+# Package runner -> subcommands that run a package (none when the runner itself does).
+_PACKAGE_RUNNERS: dict[str, tuple[str, ...]] = {
+    "npx": (),
+    "pnpx": (),
+    "bunx": (),
+    "npm": ("exec", "x"),
+    "pnpm": ("dlx", "exec"),
+    "yarn": ("dlx", "exec"),
+    "bun": ("x",),
+}
+_RUNNER_VALUE_FLAGS = frozenset(["-p", "--package", "--registry", "--cache"])
+_X_AXI_PACKAGE = re.compile(r"(@shreejitverma/)?x-axi(@.*)?")
+
+# Patterns run over the arguments joined by newlines, so ^ is the start of an
+# argument. The curl class lists its short flags that take no value, which may
+# precede another flag in a cluster such as -sX.
+_CURL_CLUSTER = r"^-[0-46#aBfgGiIjJklLMnNOpqRsSvZ]*"
+_HTTP_METHOD = {
+    "curl": re.compile(rf"(?:{_CURL_CLUSTER}X\n?|^--request[=\n])([A-Za-z]+)$", re.M),
+    "wget": re.compile(r"^--method[=\n]([A-Za-z]+)$", re.M),
+    "http": re.compile(r"^(GET|HEAD|OPTIONS|DELETE|PUT|PATCH|POST)$", re.M | re.I),
+}
+_HTTP_BODY = {
+    "curl": re.compile(rf"{_CURL_CLUSTER}[dFT]|^--(data|json|form|upload-file)", re.M),
+    "wget": re.compile(r"^--post-(data|file)", re.M),
+    "http": re.compile(r"^--raw|^[^-:=@/\n][^:=@/\n]*(=(?!=)|:=|@)", re.M),
+}
+_HTTP_METHOD["https"] = _HTTP_METHOD["http"]
+_HTTP_BODY["https"] = _HTTP_BODY["http"]
+_CURL_GET = re.compile(rf"{_CURL_CLUSTER}G|^--get$", re.M)
+
+
+def _is_write_request(base: str, args: list[str]) -> bool:
+    text = "\n".join(args)
+    methods = _HTTP_METHOD[base].findall(text)
+    if methods:
+        return any(m.upper() in ("PUT", "PATCH", "POST") for m in methods)
+    if base == "curl" and _CURL_GET.search(text):
+        return False
+    return bool(_HTTP_BODY[base].search(text))
+
+
+def _package_runner_command(base: str, words: list[str]) -> list[str]:
+    """Words of the x-axi call or `npx -c SCRIPT` a package runner starts; [] for any other package."""
+    subcommands = _PACKAGE_RUNNERS[base]
+    i = 1
+    while i < len(words):
+        w = words[i]
+        flag, has_value, value = w.partition("=")
+        if flag in ("-c", "--call"):
+            return ["sh", "-c", *([value] if has_value else words[i + 1 : i + 2])]
+        if w.startswith("-"):
+            i += 2 if w in _RUNNER_VALUE_FLAGS else 1
+            continue
+        if not subcommands:
+            return ["x-axi", *words[i + 1 :]] if _X_AXI_PACKAGE.fullmatch(w) else []
+        if w not in subcommands:
+            return []
+        subcommands = ()
+        i += 1
+    return []
+
+
+def _is_agy_settings(path: str) -> bool:
+    return bool(_AGY_SETTINGS.search(posixpath.normpath(path)))
+
+
+def _writes_agy_settings(lexed: Lexed) -> bool:
+    targets = list(lexed.output_targets)
+    for words in map(unwrap, lexed.segments):
+        if words and _base(words[0]) == "tee":
+            targets.extend(words[1:])
+    return any(_is_agy_settings(t) for t in targets)
+
+
+def _agy_session_settings(args: list[str]) -> str:
+    """Values of every --settings flag, which is the only agy flag that takes settings."""
+    values = [value for flag, value in zip(args, args[1:], strict=False) if flag == "--settings"]
+    values += [a.removeprefix("--settings=") for a in args if a.startswith("--settings=")]
+    return "\n".join(values)
+
+
+def classify_spend(base: str, words: list[str]) -> list[Finding]:
+    args = words[1:]
+    line = " ".join(args)
+    plain = [w for w in args if not w.startswith("-")]
+    if base == "gcloud":
+        command = [w for w in plain if w not in ("alpha", "beta")]
+        if "--help" in args or command[:1] == ["help"]:
+            return []
+        if "billing" in command and "link" in command[command.index("billing") :]:
+            return [Finding(BLOCK, f"linking a project to a billing account lets it charge the card; {_SPEND_RULE}")]
+    elif base == "colab":
+        skip = False
+        for w in args:
+            if skip or w.startswith("-"):
+                skip = not skip and w in _COLAB_VALUE_FLAGS
+                continue
+            if w == "pay" and "--help" not in args:
+                return [Finding(BLOCK, f"colab pay buys compute units; {_SPEND_RULE}")]
+            break
+    elif base == "x-axi":
+        free = not plain or plain[0] in _X_AXI_FREE or plain[:2] == ["auth", "status"]
+        if not free and "--help" not in args:
+            return [Finding(BLOCK, f"x-axi {plain[0]} is not a free command, and X bills per call; {_SPEND_RULE}")]
+    elif base == "agy" and _AGY_OVERAGE.search(_agy_session_settings(args)):
+        return [Finding(BLOCK, _AGY_OVERAGE_REASON)]
+    elif base in _HTTP_METHOD and "billingInfo" in line and _is_write_request(base, args):
+        return [Finding(BLOCK, f"this changes a project's billing account; {_SPEND_RULE}")]
+    return []
+
+
 def classify_words(words: list[str], depth: int = 0) -> list[Finding]:
     words = unwrap(words)
     if not words or depth > MAX_DEPTH:
@@ -1126,6 +1297,11 @@ def classify_words(words: list[str], depth: int = 0) -> list[Finding]:
     x_findings = classify_x_credentials(base, words)
     if x_findings:
         return x_findings
+    spend_findings = classify_spend(base, words)
+    if spend_findings:
+        return spend_findings
+    if base in _PACKAGE_RUNNERS:
+        return classify_words(_package_runner_command(base, words), depth + 1)
     if base in _SHELLS:
         script, _ = _shell_input(words)
         return classify_command(script, depth + 1) if script else []
@@ -1158,6 +1334,8 @@ def classify_command(command: str, depth: int = 0) -> list[Finding]:
     findings: list[Finding] = []
     for words in lexed.segments:
         findings.extend(classify_words(words, depth))
+    if "useg1credits" in command.lower() and _writes_agy_settings(lexed):
+        findings.append(Finding(BLOCK, _AGY_SHELL_WRITE_REASON))
     for body in lexed.substitutions:
         findings.extend(classify_command(body, depth + 1))
     # A heredoc body is data unless something on the same line runs it: a shell
@@ -1288,6 +1466,14 @@ def decision(level: str, reason: str) -> dict:
     }
 
 
+def blocked(reason: str) -> dict:
+    return decision(
+        "deny",
+        f"guard: blocked - {reason}. Do not work around this guard. "
+        "If it is truly intended, ask the user to run it themselves with the ! prefix.",
+    )
+
+
 _FALLBACK_SEPARATORS = re.compile(r"\$\(|[\n;&|()`]")
 
 
@@ -1303,6 +1489,9 @@ def unparsed_block_finding(command: str) -> Finding | None:
                 findings.extend(classify_git(tokens[i:]))
             elif base == "rm":
                 findings.extend(classify_rm(tokens[i:]))
+        command_words = unwrap(tokens)
+        if command_words and _base(command_words[0]) in ("gcloud", "colab"):
+            findings.extend(classify_spend(_base(command_words[0]), command_words))
     return next((f for f in findings if f.level == BLOCK), None)
 
 
@@ -1318,17 +1507,36 @@ def decide_bash(command: str, present: bool) -> dict | None:
     if finding is None:
         return None
     if finding.level == BLOCK:
-        return decision(
-            "deny",
-            f"guard: blocked - {finding.reason}. Do not work around this guard. "
-            "If it is truly intended, ask the user to run it themselves with the ! prefix.",
-        )
+        return blocked(finding.reason)
     if present:
         return decision("ask", f"guard: {finding.reason}.")
     return None
 
 
-def decide_edit(file_path: str, present: bool) -> dict | None:
+def _edit_enables_agy_overage(file_path: str, tool_input: Mapping) -> bool:
+    if not _is_agy_settings(file_path):
+        return False
+    edits = tool_input.get("edits") or [tool_input]
+    written = [str(tool_input.get("content") or ""), *(str(e.get("new_string") or "") for e in edits)]
+    if any(_AGY_OVERAGE.search(text) for text in written):
+        return True
+    # An edit can replace only the value, so compare the file before and after it.
+    try:
+        before = Path(file_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    after = before
+    for e in edits:
+        old = str(e.get("old_string") or "")
+        if old:
+            after = after.replace(old, str(e.get("new_string") or ""), -1 if e.get("replace_all") else 1)
+    return bool(_AGY_OVERAGE.search(after)) and not _AGY_OVERAGE.search(before)
+
+
+def decide_edit(tool_input: Mapping, present: bool) -> dict | None:
+    file_path = str(tool_input.get("file_path") or "")
+    if _edit_enables_agy_overage(file_path, tool_input):
+        return blocked(_AGY_OVERAGE_REASON)
     name = protected_config(file_path)
     if name is None:
         return None
@@ -1361,7 +1569,7 @@ def main(argv: list[str], stdin: str, env: Mapping[str, str]) -> str:
     if argv[1] == "bash":
         result = decide_bash(str(tool_input.get("command") or ""), present)
     else:
-        result = decide_edit(str(tool_input.get("file_path") or ""), present)
+        result = decide_edit(tool_input, present)
     return json.dumps(result) if result else ""
 
 

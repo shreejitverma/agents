@@ -28,7 +28,7 @@ Prefer these tools over ad hoc equivalents whenever they apply; the `ship` skill
 - `treehouse`: one git worktree per independent stream of work; never juggle streams in one checkout.
 - `gh-axi`: GitHub operations (issues, PRs, CI runs, releases) in agent-ergonomic form.
 - `runner-up` skill: the self-hosted GitHub Actions runner coordinator for the owner's machines; load it before touching self-hosted runners, `runs-on` pools, queued or slow Actions jobs, or Actions-minutes cost, and never create a setup, start a coordinator, borrow, or drain unasked.
-- `x-axi`: every X API read and account action; each write needs the user's click in a native dialog, only the user runs `x-axi login`, and agents never read its keystore item or a legacy `~/.xurl`.
+- `x-axi`: the only route to the X API, which bills per call, so agents run just its free commands (`spend`, `auth status`, help) and the user runs the rest; each write needs the user's click in a native dialog, only the user runs `x-axi login`, and agents never read its keystore item or a legacy `~/.xurl`.
 - `chrome-devtools-axi`: real-browser verification for anything with a web surface.
 - `lavish-axi`: render plans, reviews, and comparisons as rich artifacts when visual beats prose.
 - `archify` skill: validated, browser-checked interactive HTML diagrams (architecture, workflow, sequence, data flow, state, ERD, class, tree, timeline, waterfall) from a description, Mermaid, or a traced repository; use it when the answer is a diagram, and `lavish-axi` when the user must review or annotate the result.
