@@ -22,6 +22,8 @@ Prefer these tools over ad hoc equivalents whenever they apply; the `ship` skill
   Re-read `quota-axi` when a task is handed over mid-flight, and restore any tool setting changed for a fallback once the preferred tool has runway again.
   Pick by these rules, never by habit; inside firstmate `config/crew-dispatch.json` encodes the same rules and `quota-array-dispatch` resolves each peer array.
 - `quota-axi`: check subscription headroom before starting long or expensive agent runs.
+- `credit-axi`: the plan's monthly Claude API credit, which Claude Code cannot spend and which expires unused; an hourly job turns it into verified review findings, so check `credit-axi findings` for a repo before working in it.
+  When every subscription above lacks runway, `pi-credit` runs an agent on that credit at full API price: ask first, and never use plain `pi` for it.
 - `tasks-axi`: track multi-step work in the workspace backlog; record the PR when completing a task.
 - `treehouse`: one git worktree per independent stream of work; never juggle streams in one checkout.
 - `gh-axi`: GitHub operations (issues, PRs, CI runs, releases) in agent-ergonomic form.
