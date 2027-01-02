@@ -56,7 +56,7 @@ Other versioned files:
 | `grok/agents/` | `~/.grok/agents/` | Grok user agent definitions (`implementer`, `reviewer`) |
 | `claude/agents/` | `~/.claude/agents/` (one link per file) | Claude subagents: `cpp-reviewer`, `python-reviewer`, `silent-failure-hunter`, `security-reviewer`, `pr-test-analyzer`, `type-design-analyzer`, `cpp-build-resolver`, `rust-reviewer`, `rust-build-resolver` |
 | `claude/rules/` | `~/.claude/rules/` (one link per file) | Path-scoped Claude rules for C++, Python, and Rust files |
-| `claude/hooks/guard.py` | run from `claude/settings.json` | PreToolUse guard for destructive shell commands, check-config edits, and agent access to the x-axi keystore item, raw `xurl`, or `~/.xurl`; tests in `claude/hooks/test_guard.py` |
+| `claude/hooks/guard.py` | run from `claude/settings.json` | PreToolUse guard for destructive shell commands, check-config edits, commands that can cost money beyond the owner's subscriptions, and agent access to the x-axi keystore item, raw `xurl`, or `~/.xurl`; tests in `claude/hooks/test_guard.py` |
 | `claude/hooks/post_edit.py` | run from `claude/settings.json` | PostToolUse lint feedback (ruff, clang-format, rustfmt) using only the edited project's own config; tests in `claude/hooks/test_post_edit.py` |
 | `ruff.toml` | none | Lint and format settings for the Python under `claude/hooks` |
 | `OPINIONS.md` | `~/OPINIONS.md` | Personal engineering viewpoints agents read on demand |

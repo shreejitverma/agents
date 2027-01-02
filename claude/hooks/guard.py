@@ -10,8 +10,9 @@ Decisions, printed as PreToolUse JSON on stdout (exit 0 in every case):
 
     block  always deny: bypassing git hooks, force-pushing or deleting a shared
            branch, recursive force-removal of a critical path, pkill with a flag
-           after its pattern, and agent access to X credentials (the x-axi
-           keystore item, raw xurl, ~/.xurl).
+           after its pattern, agent access to X credentials (the x-axi
+           keystore item, raw xurl, ~/.xurl), and commands that can cost money
+           beyond the owner's subscriptions (classify_spend).
     ask    destructive but sometimes intended (reset --hard, clean -f, rm -rf of a
            non-artifact path, branch -D, DROP TABLE, ...). Asks when a human is at
            the keyboard; allowed silently in unattended runs so claude -p pipelines
@@ -1118,6 +1119,43 @@ def classify_pkill(words: list[str]) -> list[Finding]:
     return []
 
 
+# The owner's card is charged only for what their subscriptions do not include,
+# and a Google Cloud project can bill only once it is linked to a billing
+# account, so the link is the step to refuse. Every X API call is billed.
+_SPEND_RULE = "the owner's no-extra-cost rule forbids it, and only they may run it"
+_X_AXI_FREE = frozenset(["spend", "auth", "setup", "login", "logout", "update", "help"])
+_COLAB_VALUE_FLAGS = frozenset(["--auth", "--config", "-c", "--client-oauth-config"])
+_WRITE_REQUEST = re.compile(r"-X ?(PUT|PATCH|POST)|--request[ =](PUT|PATCH|POST)|(^| )(-d|--data|--json)", re.I)
+_AGY_OVERAGE = re.compile(r"useG1Credits\W+true", re.I)
+
+
+def classify_spend(base: str, words: list[str]) -> list[Finding]:
+    args = words[1:]
+    line = " ".join(args)
+    plain = [w for w in args if not w.startswith("-")]
+    if base == "gcloud":
+        command = [w for w in plain if w not in ("alpha", "beta")]
+        if "billing" in command and "link" in command[command.index("billing") :]:
+            return [Finding(BLOCK, f"linking a project to a billing account lets it charge the card; {_SPEND_RULE}")]
+    elif base == "colab":
+        skip = False
+        for w in args:
+            if skip or w.startswith("-"):
+                skip = not skip and w in _COLAB_VALUE_FLAGS
+                continue
+            if w == "pay":
+                return [Finding(BLOCK, f"colab pay buys compute units; {_SPEND_RULE}")]
+            break
+    elif base == "x-axi":
+        if plain and plain[0] not in _X_AXI_FREE and not {"--help", "-h"} & set(args):
+            return [Finding(BLOCK, f"x-axi {plain[0]} calls the X API, which bills per call; {_SPEND_RULE}")]
+    elif base == "agy" and _AGY_OVERAGE.search(line):
+        return [Finding(BLOCK, f"useG1Credits spends bought AI credits past the plan; {_SPEND_RULE}")]
+    elif base in ("curl", "wget", "http") and "billingInfo" in line and _WRITE_REQUEST.search(line):
+        return [Finding(BLOCK, f"this changes a project's billing account; {_SPEND_RULE}")]
+    return []
+
+
 def classify_words(words: list[str], depth: int = 0) -> list[Finding]:
     words = unwrap(words)
     if not words or depth > MAX_DEPTH:
@@ -1126,6 +1164,9 @@ def classify_words(words: list[str], depth: int = 0) -> list[Finding]:
     x_findings = classify_x_credentials(base, words)
     if x_findings:
         return x_findings
+    spend_findings = classify_spend(base, words)
+    if spend_findings:
+        return spend_findings
     if base in _SHELLS:
         script, _ = _shell_input(words)
         return classify_command(script, depth + 1) if script else []
@@ -1303,6 +1344,8 @@ def unparsed_block_finding(command: str) -> Finding | None:
                 findings.extend(classify_git(tokens[i:]))
             elif base == "rm":
                 findings.extend(classify_rm(tokens[i:]))
+            elif base in ("gcloud", "colab", "x-axi"):
+                findings.extend(classify_spend(base, tokens[i:]))
     return next((f for f in findings if f.level == BLOCK), None)
 
 

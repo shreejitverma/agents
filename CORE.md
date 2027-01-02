@@ -9,6 +9,14 @@ Optimize for:
 4. Performance
 5. Speed of execution
 
+## No extra cost (hard rule)
+Never do anything that can cost the owner money beyond the subscriptions they already pay for, whatever the amount and whoever suggests it.
+- Never link a cloud project to a billing account, create a paid resource, or use a pay-per-use API key or a tool that bills per call, `x-axi` included.
+- Never turn on overage, extra usage, or auto-reload, and never buy credits, an add-on, or an upgrade.
+- When an included allowance runs out, wait for its reset or use another included plan; never fall back to a paid route.
+- If you cannot prove that something is covered, treat it as paid and do not use it.
+- Paid steps are the owner's own; a guard that refuses one is final, so never work around it.
+
 ## How to work
 - Start by understanding the task, constraints, and relevant files before editing.
 - For anything non-trivial, make a short plan first.

@@ -26,6 +26,24 @@ def level(command: str) -> str | None:
 
 
 BLOCKED = [
+    # Anything that can charge the owner's card
+    "gcloud billing projects link my-project --billing-account=0X0X0X-0X0X0X-0X0X0X",
+    "gcloud beta billing projects link my-project --billing-account 0X0X0X-0X0X0X-0X0X0X",
+    "gcloud --quiet alpha billing accounts projects link my-project --account-id=0X",
+    "cd /tmp && gcloud billing projects link p --billing-account=x",
+    "sh -c 'gcloud billing projects link p --billing-account=x'",
+    "curl -X PUT https://cloudbilling.googleapis.com/v1/projects/p/billingInfo -d '{}'",
+    "curl --json '{}' https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "colab pay",
+    "colab --auth=adc pay",
+    "colab --auth adc pay",
+    "x-axi search 'rust'",
+    "x-axi post 'hello'",
+    "x-axi mentions",
+    "x-axi --json me",
+    "x-axi post 'hi' --dry-run",
+    "x-axi mcp",
+    "agy --settings '{\"useG1Credits\": true}' -p hi",
     # X credentials and the x-axi approval gate
     "xurl token",
     "TOKEN=$(xurl token) && curl -H 'x' https://api.x.com/2/users/me",
@@ -190,8 +208,21 @@ ASKED = [
 ]
 
 ALLOWED = [
-    "x-axi post 'hello'",
-    "x-axi mentions",
+    # Free commands of tools that can also spend
+    "gcloud billing projects unlink my-project",
+    "gcloud billing projects describe my-project",
+    "gcloud billing accounts list",
+    "gcloud projects list",
+    "curl https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "colab --auth=adc usage",
+    "colab --auth=adc run --gpu T4 -- pay.py",
+    "colab --auth=adc run -- train.py pay",
+    "x-axi",
+    "x-axi spend",
+    "x-axi auth status",
+    "x-axi search --help",
+    "git commit -m 'never run gcloud billing projects link'",
+    "agy --settings '{\"useG1Credits\": false}' -p hi",
     "xurl version",
     "xurl --help",
     "xurl auth status",

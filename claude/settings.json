@@ -5,6 +5,7 @@
   "permissions": {
     "deny": [
       "Read(~/.xurl/**)",
+      "mcp__x-axi",
       "mcp__claude_ai_Gmail__send_message",
       "mcp__claude_ai_Gmail__reply",
       "mcp__claude_ai_Gmail__forward"

@@ -11,6 +11,14 @@ Optimize for:
 4. Performance
 5. Speed of execution
 
+## No extra cost (hard rule)
+Never do anything that can cost the owner money beyond the subscriptions they already pay for, whatever the amount and whoever suggests it.
+- Never link a cloud project to a billing account, create a paid resource, or use a pay-per-use API key or a tool that bills per call, `x-axi` included.
+- Never turn on overage, extra usage, or auto-reload, and never buy credits, an add-on, or an upgrade.
+- When an included allowance runs out, wait for its reset or use another included plan; never fall back to a paid route.
+- If you cannot prove that something is covered, treat it as paid and do not use it.
+- Paid steps are the owner's own; a guard that refuses one is final, so never work around it.
+
 ## How to work
 - Start by understanding the task, constraints, and relevant files before editing.
 - For anything non-trivial, make a short plan first.
@@ -195,7 +203,7 @@ Prefer these tools over ad hoc equivalents whenever they apply; the `ship` skill
 - `treehouse`: one git worktree per independent stream of work; never juggle streams in one checkout.
 - `gh-axi`: GitHub operations (issues, PRs, CI runs, releases) in agent-ergonomic form.
 - `runner-up` skill: the self-hosted GitHub Actions runner coordinator for the owner's machines; load it before touching self-hosted runners, `runs-on` pools, queued or slow Actions jobs, or Actions-minutes cost, and never create a setup, start a coordinator, borrow, or drain unasked.
-- `x-axi`: every X API read and account action; each write needs the user's click in a native dialog, only the user runs `x-axi login`, and agents never read its keystore item or a legacy `~/.xurl`.
+- `x-axi`: the only route to the X API, which bills per call, so agents run just its free commands (`spend`, `auth status`, help) and the user runs the rest; each write needs the user's click in a native dialog, only the user runs `x-axi login`, and agents never read its keystore item or a legacy `~/.xurl`.
 - `chrome-devtools-axi`: real-browser verification for anything with a web surface.
 - `lavish-axi`: render plans, reviews, and comparisons as rich artifacts when visual beats prose.
 - `archify` skill: validated, browser-checked interactive HTML diagrams (architecture, workflow, sequence, data flow, state, ERD, class, tree, timeline, waterfall) from a description, Mermaid, or a traced repository; use it when the answer is a diagram, and `lavish-axi` when the user must review or annotate the result.
