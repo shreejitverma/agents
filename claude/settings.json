@@ -60,6 +60,10 @@
       }
     }
   },
+  "skillOverrides": {
+    "interview-me": "name-only",
+    "spec-driven-development": "name-only"
+  },
   "modelSettings": {
     "claude-opus-5-6": {
       "effortLevel": "high",
