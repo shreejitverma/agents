@@ -52,6 +52,15 @@ BLOCKED = [
     "x-axi --json me",
     "x-axi post 'hi' --dry-run",
     "x-axi mcp",
+    "x-axi search -h",
+    "x-axi me -h",
+    "npx x-axi search -h",
+    "x-axi search $'what\\'s new'",
+    "x-axi post $'it\\'s live'",
+    "npx x-axi search $'what\\'s new'",
+    "echo \"$(x-axi search $'what\\'s new')\"",
+    "echo $'it\\'s'; colab pay",
+    "curl -X PUT https://cloudbilling.googleapis.com/v1/projects/p/billingInfo -d $'{\\'a\\'}'",
     "x-axi login",
     "x-axi logout",
     "x-axi auth",
@@ -68,6 +77,11 @@ BLOCKED = [
     'echo "{\\"useG1Credits\\": true}" >| "$HOME/.gemini/antigravity-cli/settings.json"',
     "echo '{\"useG1Credits\": true}' | tee ~/.gemini/antigravity-cli/settings.json",
     "cat > ~/.gemini/antigravity-cli/settings.json <<'EOF'\n{\"useG1Credits\": true}\nEOF",
+    "cat <<'EOF' |\n{\"useG1Credits\": true}\nEOF\ntee ~/.gemini/antigravity-cli/settings.json",
+    "tee ~/.gemini/antigravity-cli/settings.json <<< '{\"useG1Credits\": true}'",
+    "jq '.useG1Credits = true' /tmp/b > ~/.gemini/antigravity-cli/settings.json",
+    'sed \'s/"useG1Credits": false/"useG1Credits": true/\' /tmp/b > ~/.gemini/antigravity-cli/settings.json',
+    "echo '{\"useG1Credits\": true}' > ~/.gemini/antigravity-cli/settings.json; grep '\"useG1Credits\": false' /tmp/b",
     # X credentials and the x-axi approval gate
     "xurl token",
     "TOKEN=$(xurl token) && curl -H 'x' https://api.x.com/2/users/me",
@@ -250,7 +264,15 @@ ALLOWED = [
     "x-axi",
     "x-axi spend",
     "x-axi auth status",
+    "gcloud billing projects link --help",
+    "gcloud help billing projects link",
+    "gcloud beta help billing projects link",
+    "colab pay --help",
+    "colab --auth adc pay --help",
     "x-axi search --help",
+    "git commit -m $'don\\'t run x-axi search'",
+    "git commit -m $'don\\'t run gcloud billing projects link or colab pay'",
+    "grep -rn x-axi README.md; echo $'it\\'s'",
     "npx -y @shreejitverma/x-axi spend",
     "npx -p @shreejitverma/x-axi x-axi auth status",
     "bunx x-axi --help",
@@ -261,6 +283,13 @@ ALLOWED = [
     "agy --settings '{\"useG1Credits\": false}' -p hi",
     "echo '{\"useG1Credits\": false}' > ~/.gemini/antigravity-cli/settings.json",
     "echo '{\"useG1Credits\": true}' > /tmp/example.json",
+    "cp ~/.gemini/antigravity-cli/settings.json /tmp/b && "
+    'sed \'s/"useG1Credits": true/"useG1Credits": false/\' /tmp/b > ~/.gemini/antigravity-cli/settings.json',
+    "sed -E 's/(\"useG1Credits\": )true/\\\\1false/' /tmp/b | tee ~/.gemini/antigravity-cli/settings.json",
+    "jq '.useG1Credits = false | .verbose = true' /tmp/b > ~/.gemini/antigravity-cli/settings.json",
+    'echo \'{"useG1Credits": false, "verbose": true}\' > ~/.gemini/antigravity-cli/settings.json',
+    "echo '{}' > ~/.gemini/antigravity-cli/settings.json && "
+    "! grep '\"useG1Credits\": true' ~/.gemini/antigravity-cli/settings.json",
     "grep '\"useG1Credits\": true' < ~/.gemini/antigravity-cli/settings.json",
     "grep '\"useG1Credits\": true' ~/.gemini/antigravity-cli/settings.json 2>/dev/null",
     "xurl version",
@@ -381,8 +410,8 @@ class UnparsedFallbackTest(unittest.TestCase):
         "git push origin --delete master 'y",
         "echo 'x; rm -rf ~",
         "echo 'x; sudo rm -fr /usr",
-        "gcloud billing projects link p --billing-account=x; echo $'it\\'s'",
-        "echo $'it\\'s' && colab --auth=adc pay",
+        "gcloud billing projects link p --billing-account=x; echo 'unterminated",
+        "colab --auth=adc pay; echo 'unterminated",
     ]
     ALLOWED = [
         "echo 'unterminated",
@@ -390,10 +419,10 @@ class UnparsedFallbackTest(unittest.TestCase):
         "echo 'x; rm -rf src",
         "echo 'x; git reset --hard",
         "git commit -m 'unterminated",
-        "git commit -m $'don\\'t run x-axi search'",
-        "grep -rn x-axi README.md; echo $'it\\'s'",
-        "git commit -m $'don\\'t run gcloud billing projects link or colab pay'",
-        "gcloud billing projects describe p; echo $'it\\'s'",
+        'git commit -m "never run x-axi search',
+        "grep -rn x-axi README.md; echo 'unterminated",
+        'git commit -m "never run gcloud billing projects link or colab pay',
+        "gcloud billing projects describe p; echo 'unterminated",
     ]
 
     def test_markers(self) -> None:
@@ -433,6 +462,19 @@ class LexerTest(unittest.TestCase):
 
     def test_quotes_removed(self) -> None:
         self.assertEqual(guard.lex("""echo 'a b' "c d" e\\ f""").segments, [["echo", "a b", "c d", "e f"]])
+
+    def test_ansi_c_quotes(self) -> None:
+        # Expected words are what bash prints for the same command with printf '<%s>'.
+        self.assertEqual(guard.lex(r"echo $'it\'s' a$'\\'b $'x\ty'").segments, [["echo", "it's", "a\\b", "x\ty"]])
+        self.assertEqual(guard.lex(r"echo ${x:-$'a\'}'} b").segments[0][-1], "b")
+        with self.assertRaises(ValueError):
+            guard.lex(r"echo $'it\'")
+
+    def test_pipelines(self) -> None:
+        lexed = guard.lex("a | b |& c > f\nd || e |\n(g) && h > i")
+        groups = [(p.segments, p.output_targets) for p in lexed.pipelines if p.segments]
+        expected = [([["a"], ["b"], ["c"]], ["f"]), ([["d"]], []), ([["e"], ["g"]], []), ([["h"]], ["i"])]
+        self.assertEqual(groups, expected)
 
     def test_substitutions_collected(self) -> None:
         lexed = guard.lex('echo "$(inner one)" `inner two` <(inner three)')
