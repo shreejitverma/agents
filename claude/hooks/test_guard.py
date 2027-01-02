@@ -34,6 +34,15 @@ BLOCKED = [
     "sh -c 'gcloud billing projects link p --billing-account=x'",
     "curl -X PUT https://cloudbilling.googleapis.com/v1/projects/p/billingInfo -d '{}'",
     "curl --json '{}' https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "curl -sX PUT https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "curl -sXPUT https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "curl -sd '{}' https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "curl -T body.json https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "wget --method=PUT --body-data='{}' https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "wget --post-data='{}' https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "http PUT https://cloudbilling.googleapis.com/v1/projects/p/billingInfo billingAccountName=x",
+    "http https://cloudbilling.googleapis.com/v1/projects/p/billingInfo billingAccountName=x",
+    "https PUT cloudbilling.googleapis.com/v1/projects/p/billingInfo",
     "colab pay",
     "colab --auth=adc pay",
     "colab --auth adc pay",
@@ -43,7 +52,22 @@ BLOCKED = [
     "x-axi --json me",
     "x-axi post 'hi' --dry-run",
     "x-axi mcp",
+    "x-axi login",
+    "x-axi logout",
+    "x-axi auth",
+    "npx -y @shreejitverma/x-axi mcp",
+    "npx -y @shreejitverma/x-axi@1.2.3 search rust",
+    "npx x-axi post hi",
+    "npx -p @shreejitverma/x-axi x-axi search spend",
+    "npx -p @shreejitverma/x-axi -c 'x-axi search rust'",
+    "npm exec -- @shreejitverma/x-axi search rust",
+    "bunx x-axi@latest me",
+    "pnpm dlx @shreejitverma/x-axi search rust",
     "agy --settings '{\"useG1Credits\": true}' -p hi",
+    "echo '{\"useG1Credits\": true}' > ~/.gemini/antigravity-cli/settings.json",
+    'echo "{\\"useG1Credits\\": true}" >| "$HOME/.gemini/antigravity-cli/settings.json"',
+    "echo '{\"useG1Credits\": true}' | tee ~/.gemini/antigravity-cli/settings.json",
+    "cat > ~/.gemini/antigravity-cli/settings.json <<'EOF'\n{\"useG1Credits\": true}\nEOF",
     # X credentials and the x-axi approval gate
     "xurl token",
     "TOKEN=$(xurl token) && curl -H 'x' https://api.x.com/2/users/me",
@@ -214,6 +238,12 @@ ALLOWED = [
     "gcloud billing accounts list",
     "gcloud projects list",
     "curl https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "curl -D - https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "curl -sS -D /tmp/h https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "curl -sG -d fields=name https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "wget -d -O - https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "http GET https://cloudbilling.googleapis.com/v1/projects/p/billingInfo",
+    "http https://cloudbilling.googleapis.com/v1/projects/p/billingInfo fields==name Authorization:x",
     "colab --auth=adc usage",
     "colab --auth=adc run --gpu T4 -- pay.py",
     "colab --auth=adc run -- train.py pay",
@@ -221,8 +251,18 @@ ALLOWED = [
     "x-axi spend",
     "x-axi auth status",
     "x-axi search --help",
+    "npx -y @shreejitverma/x-axi spend",
+    "npx -p @shreejitverma/x-axi x-axi auth status",
+    "bunx x-axi --help",
+    "pnpm dlx x-axi@1.2.3 search --help",
+    "npx eslint x-axi src",
+    "npm install -g @shreejitverma/x-axi",
     "git commit -m 'never run gcloud billing projects link'",
     "agy --settings '{\"useG1Credits\": false}' -p hi",
+    "echo '{\"useG1Credits\": false}' > ~/.gemini/antigravity-cli/settings.json",
+    "echo '{\"useG1Credits\": true}' > /tmp/example.json",
+    "grep '\"useG1Credits\": true' < ~/.gemini/antigravity-cli/settings.json",
+    "grep '\"useG1Credits\": true' ~/.gemini/antigravity-cli/settings.json 2>/dev/null",
     "xurl version",
     "xurl --help",
     "xurl auth status",
@@ -341,6 +381,8 @@ class UnparsedFallbackTest(unittest.TestCase):
         "git push origin --delete master 'y",
         "echo 'x; rm -rf ~",
         "echo 'x; sudo rm -fr /usr",
+        "gcloud billing projects link p --billing-account=x; echo $'it\\'s'",
+        "echo $'it\\'s' && colab --auth=adc pay",
     ]
     ALLOWED = [
         "echo 'unterminated",
@@ -348,6 +390,10 @@ class UnparsedFallbackTest(unittest.TestCase):
         "echo 'x; rm -rf src",
         "echo 'x; git reset --hard",
         "git commit -m 'unterminated",
+        "git commit -m $'don\\'t run x-axi search'",
+        "grep -rn x-axi README.md; echo $'it\\'s'",
+        "git commit -m $'don\\'t run gcloud billing projects link or colab pay'",
+        "gcloud billing projects describe p; echo $'it\\'s'",
     ]
 
     def test_markers(self) -> None:
@@ -464,6 +510,38 @@ class DecisionTest(unittest.TestCase):
             self.assertIsNone(self.decide("edit", {"file_path": fresh}, UNATTENDED))
             self.assertIsNone(self.decide("edit", {"file_path": source}, UNATTENDED))
             self.assertIsNone(self.decide("edit", {}, UNATTENDED))
+
+    def test_agy_overage_edit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Path(tmp, ".gemini", "antigravity-cli", "settings.json")
+            settings.parent.mkdir(parents=True)
+            settings.write_text('{"useG1Credits": false, "verbose": false}\n')
+            path = str(settings)
+            on, off = '"useG1Credits": true', '"useG1Credits": false'
+            denied = [
+                {"file_path": path, "content": f"{{{on}}}"},
+                {"file_path": path, "old_string": off, "new_string": on},
+                {"file_path": path, "old_string": "false", "new_string": "true", "replace_all": True},
+                {"file_path": path, "old_string": 'Credits": false', "new_string": 'Credits": true'},
+                {"file_path": path, "edits": [{"old_string": off, "new_string": on}]},
+            ]
+            allowed = [
+                {"file_path": path, "content": f"{{{off}}}"},
+                {"file_path": path, "old_string": '"verbose": false', "new_string": '"verbose": true'},
+                {"file_path": os.path.join(tmp, "notes.md"), "content": on},
+            ]
+            for env in (ATTENDED, UNATTENDED):
+                for tool_input in denied:
+                    with self.subTest(tool_input=tool_input, env=env):
+                        self.assertEqual(self.decide("edit", tool_input, env)["permissionDecision"], "deny")
+                for tool_input in allowed:
+                    with self.subTest(tool_input=tool_input, env=env):
+                        self.assertIsNone(self.decide("edit", tool_input, env))
+
+            settings.write_text(f'{{{on}, "verbose": false}}')
+            turn_off = {"file_path": path, "old_string": on, "new_string": off}
+            self.assertIsNone(self.decide("edit", turn_off, UNATTENDED))
+            self.assertIsNone(self.decide("edit", allowed[1], UNATTENDED))
 
     def test_dangling_symlink_counts_as_existing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
